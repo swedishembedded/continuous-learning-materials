@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The reproduce tasks some attempt solved, as the items of a fan-out in which a model writes the request a person would
+# make: each item holds the start and target files, the proposal's private notes and the shortest passing solution, read
+# from its trajectory, whose vim calls Vim replays to exactly the target. A task no attempt reproduced is listed as
+# rejected with the reason. The proposals are the same sets vim.backward.reproduce is given.
+schema: splinter.operator/v1
+name: vim.backward.describe
+revision: 1
+summary: the solved reproduce tasks with their verified shortest solution, as items for a request writer
+inputs:
+  - name: proposals
+    kind: files
+    many: true
+    optional: false
+  - name: attempts
+    kind: attempts
+    many: true
+    optional: false
+output:
+  name: items
+  kind: files
+  many: false
+  optional: false
+parameters:
+  type: object
+  additionalProperties: false
+reproducibility: deterministic
+command:
+  - ./bin/run-operator
+  - vim_backward
+  - --mode
+  - describe
+code:
+  - bin/run-operator
+  - materials
+  - environments/__init__.py
+  - environments/vim
+  - pyproject.toml
+timeout_seconds: 3600

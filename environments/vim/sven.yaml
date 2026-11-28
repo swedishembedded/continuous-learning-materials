@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Sven in the vim environment: the vim MCP server's tools (vim, and diff and reset against the
+# task's original files) are the only tools a session offers and runs. Installed as /etc/sven/config.yaml, the lowest-priority file Sven reads, so a run's
+# own configuration (its model and provider) merges over it without widening the tool set.
+tools:
+  only:
+    - "vim-vim"
+    - "vim-diff"
+    - "vim-reset"
+mcp_servers:
+  vim:
+    transport:
+      type: stdio
+      command: python3
+      args:
+        - "/opt/materials/vim/vim_mcp.py"
+    tools:
+      vim: allow
+      diff: allow
+      reset: allow

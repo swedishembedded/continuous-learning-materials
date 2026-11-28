@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "verdict": { "enum": ["ok", "wrong", "ambiguous"] },
+    "why": { "type": "string", "maxLength": 600 }
+  },
+  "required": ["verdict", "why"],
+  "additionalProperties": false
+}

@@ -1,0 +1,28 @@
+{
+ "schema_version": "ATIF-v1.4",
+ "session_id": "synthetic-backward-fixture",
+ "agent": {"name": "sven", "version": "0.0.0", "model_name": "synthetic"},
+ "steps": [
+  {"step_id": 1, "source": "system", "message": "You are an agent."},
+  {"step_id": 2, "source": "user", "message": "Make the files exactly equal to the target shown."},
+  {"step_id": 3, "source": "agent", "model_name": "synthetic", "message": "Read the stock list first.",
+   "tool_calls": [{"tool_call_id": "c1", "function_name": "vim-vim", "arguments": {"commands": ["args stock.csv", "%print"], "intent": "read the file"}}],
+   "observation": {"results": [{"source_call_id": "c1", "content": "exit status: 0\noutput:\nname,qty\npear,3\nbroken lamp,1\napple,7\nchanges: no file changed"}]}},
+  {"step_id": 4, "source": "agent", "model_name": "synthetic", "message": "Drop the lamp and sort the items.",
+   "tool_calls": [{"tool_call_id": "c2", "function_name": "vim-vim", "arguments": {"commands": ["args stock.csv", "g/broken/d", "2,$sort", "write"], "intent": "edit"}}],
+   "observation": {"results": [{"source_call_id": "c2", "content": "exit status: 0\nchanges:\n--- a/stock.csv\n+++ b/stock.csv"}]}},
+  {"step_id": 5, "source": "agent", "model_name": "synthetic", "message": "A command with a line break.",
+   "tool_calls": [{"tool_call_id": "c3", "function_name": "vim-vim", "arguments": {"commands": ["edit notes.txt\n$put ='x'"], "intent": "bad"}}],
+   "observation": {"results": [{"source_call_id": "c3", "content": "every command is one line of at most 4096 characters"}]}},
+  {"step_id": 6, "source": "agent", "model_name": "synthetic", "message": "A refused call.",
+   "tool_calls": [{"tool_call_id": "c4", "function_name": "vim-vim", "arguments": {"commands": ["edit notes.txt", "$put ='refused'", "write"], "intent": "refused"}}],
+   "observation": {"results": [{"source_call_id": "c4", "content": "The call was not run: it was refused."}]}},
+  {"step_id": 7, "source": "agent", "model_name": "synthetic", "message": "Another tool.",
+   "tool_calls": [{"tool_call_id": "c5", "function_name": "other-tool", "arguments": {"commands": ["edit notes.txt", "$put ='other'", "write"]}}],
+   "observation": {"results": [{"source_call_id": "c5", "content": "exit status: 0"}]}},
+  {"step_id": 8, "source": "agent", "model_name": "synthetic", "message": "Note the removal.",
+   "tool_calls": [{"tool_call_id": "c6", "function_name": "vim-vim", "arguments": {"commands": ["edit notes.txt", "normal! Golamp removed", "write"], "intent": "note"}}],
+   "observation": {"results": [{"source_call_id": "c6", "content": "exit status: 0\nchanges:\n--- a/notes.txt\n+++ b/notes.txt"}]}},
+  {"step_id": 9, "source": "agent", "model_name": "synthetic", "message": "Done."}
+ ]
+}

@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "properties": {
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+          "goal": { "type": "string", "minLength": 20, "maxLength": 600 },
+          "files": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 5,
+            "additionalProperties": { "type": "string", "maxLength": 4096 }
+          },
+          "target": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 5,
+            "additionalProperties": { "type": "string", "maxLength": 4096 }
+          },
+          "changes": { "type": "array", "minItems": 3, "maxItems": 8, "items": { "type": "string", "minLength": 8, "maxLength": 400 } },
+          "ideas": { "type": "array", "items": { "type": "string" }, "maxItems": 12 }
+        },
+        "required": ["title", "goal", "files", "target", "changes", "ideas"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["tasks"],
+  "additionalProperties": false
+}

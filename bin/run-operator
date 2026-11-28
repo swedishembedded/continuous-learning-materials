@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+"""Run one of this repository's operator modules: ``run-operator NAME [ARGS...]`` is ``python3 -m materials.operators.NAME ARGS``
+with the repository root on the import path.
+
+Splinter runs an operator's ``command`` with the program resolved inside the repository (``./bin/run-operator``) and
+the rest of the arguments as given, so the module path cannot be named in a ``-m`` argument without the package being
+installed. This launcher puts the root, which it finds from its own location, first on ``sys.path`` and runs the module
+as ``__main__``; it needs nothing but the standard library."""
+
+import runpy
+import sys
+from pathlib import Path
+
+if len(sys.argv) < 2:
+    sys.exit("usage: run-operator NAME [ARGS...]")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+module = f"materials.operators.{sys.argv[1]}"
+sys.argv = [module, *sys.argv[2:]]
+runpy.run_module(module, run_name="__main__", alter_sys=True)

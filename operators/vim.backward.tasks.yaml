@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The final outcome-first vim tasks: the request a model wrote over the start files, the target as the expected files,
+# and the passing attempt's vim calls replayed in order as the reference, kept only when Vim replaying them gives the
+# target again. A request that names a command of the solution, copies the target or is outside its length bounds is
+# refused. Every task is practice (train side, category manual-backward).
+schema: splinter.operator/v1
+name: vim.backward.tasks
+revision: 1
+summary: final vim tasks from the written requests and the replayed solutions
+inputs:
+  - name: items
+    kind: files
+    many: false
+    optional: false
+  - name: descriptions
+    kind: files
+    many: false
+    optional: false
+output:
+  name: tasks
+  kind: files
+  many: false
+  optional: false
+parameters:
+  type: object
+  additionalProperties: false
+reproducibility: deterministic
+command:
+  - ./bin/run-operator
+  - vim_backward
+  - --mode
+  - tasks
+code:
+  - bin/run-operator
+  - materials
+  - environments/__init__.py
+  - environments/vim
+  - pyproject.toml
+timeout_seconds: 1800

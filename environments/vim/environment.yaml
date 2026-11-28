@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Where an agent works a vim task: each task's own image (its environment/Dockerfile), the
+# network limited to the model gateway. The sandbox is the machine's to choose: docker or
+# user namespaces where the host has them, else proot under kernel confinement (writes and
+# the network confined); never plain proot, which could enforce neither.
+schema: splinter.environment/v1
+isolation: confined
+sandbox:
+  resources:
+    cpus: 2
+    memory_gb: 4
+    timeout: 10m
+network:
+  mode: model-gateway-only

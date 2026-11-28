@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# A model's proposals of vim editing tasks (one agent answer per manual section), made into verified practice
+# tasks: the expected files are what Vim leaves when the proposal's commands run, a task the untouched workspace
+# passes or that repeats an earlier one is refused, and every task is tiered by the distinct commands it needs
+# (materials/operators/vim_manual.py, environments/vim/manual_tasks.py).
+schema: splinter.operator/v1
+name: vim.manual.tasks
+revision: 1
+summary: verified vim practice tasks from a model's proposals
+inputs:
+  - name: proposals
+    kind: files
+    many: true
+    optional: false
+  - name: earlier
+    kind: files
+    many: false
+    optional: true
+  - name: reviews
+    kind: files
+    many: true
+    optional: true
+output:
+  name: tasks
+  kind: files
+  many: false
+  optional: false
+parameters:
+  type: object
+  properties:
+    max_tasks:
+      type: integer
+      minimum: 1
+  additionalProperties: false
+reproducibility: deterministic
+command:
+  - ./bin/run-operator
+  - vim_manual
+code:
+  - bin/run-operator
+  - materials
+  - environments/__init__.py
+  - environments/vim
+  - pyproject.toml
+timeout_seconds: 1800
