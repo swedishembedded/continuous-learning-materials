@@ -1,0 +1,315 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Source-to-transfer arm B, seed 3: forks the material run (its stages unchanged), holds 10% of the
+# authored tasks out, trains a LoRA from the base on this arm's dataset and measures it against the base on the
+# 100 exams and on the held-out authored tasks. Generated.
+schema: splinter.recipe/v2
+name: vim-manual-transfer-arm-b-s3
+inputs:
+  manual:
+    kind: files
+    path: data/vim-manual
+  course:
+    kind: files
+    path: collections/course.yaml
+models:
+  author: brain:Qwen/Qwen3.8-27B-FP8
+  student: brain:Qwen/Qwen3-4B
+stages:
+- id: sections
+  uses: source.ingest
+  inputs:
+    documents: $inputs.manual
+- id: proposed
+  uses: agent
+  foreach: $stages.sections.sections
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/author-steps.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 16000
+    deadline_seconds: 900
+- id: proposed-b
+  uses: agent
+  foreach: $stages.sections.sections
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/author-steps-b.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 16000
+    deadline_seconds: 900
+- id: proposed-c
+  uses: agent
+  foreach: $stages.sections.sections
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/author-steps-c.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 16000
+    deadline_seconds: 900
+- id: refused
+  uses: vim.manual.refusals
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+- id: repaired
+  uses: agent
+  foreach: $stages.refused.refused
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/repair.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 8000
+    deadline_seconds: 600
+- id: to-review
+  uses: vim.manual.review
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+    - $stages.repaired.output
+- id: reviewed
+  uses: agent
+  foreach: $stages.to-review.review
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/review.md
+    output_schema: schemas/vim-manual-verdict.json
+    model: author
+    max_output_tokens: 1500
+    deadline_seconds: 300
+- id: fixes
+  uses: vim.manual.fixes
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+    - $stages.repaired.output
+    reviews: $stages.reviewed.output
+- id: fixed
+  uses: agent
+  foreach: $stages.fixes.fixes
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/repair.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 8000
+    deadline_seconds: 600
+- id: to-review-fixed
+  uses: vim.manual.review
+  inputs:
+    proposals:
+    - $stages.fixed.output
+- id: reviewed-fixed
+  uses: agent
+  foreach: $stages.to-review-fixed.review
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/review.md
+    output_schema: schemas/vim-manual-verdict.json
+    model: author
+    max_output_tokens: 1500
+    deadline_seconds: 300
+- id: made
+  uses: vim.manual.tasks
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+    - $stages.repaired.output
+    - $stages.fixed.output
+    reviews:
+    - $stages.reviewed.output
+    - $stages.reviewed-fixed.output
+- id: tasks
+  uses: tasks.pin
+  inputs:
+    collection: $stages.made.tasks
+  with:
+    split: train
+- id: oracle
+  uses: attempt.collect
+  inputs:
+    tasks: $stages.tasks.tasks
+  with:
+    agent: oracle
+    environment: environments/vim/environment.yaml
+    attempts: 1
+    seed: 1
+    concurrency: 64
+- id: exams
+  uses: tasks.pin
+  inputs:
+    collection: $inputs.course
+  with:
+    split: eval
+- id: student-attempts
+  uses: attempt.collect
+  inputs:
+    tasks: $stages.tasks.tasks
+    solved_by:
+    - $stages.oracle.attempts
+  with:
+    agent: sven
+    model: student
+    environment: environments/vim/environment.yaml
+    attempts: 8
+    concurrency: 512
+    seed: 21
+    args:
+    - --config
+    - presets/sven-no-thinking.yaml
+    - --temperature
+    - '0.7'
+    - --top-p
+    - '0.8'
+    - --top-k
+    - '20'
+    files:
+    - presets/sven-no-thinking.yaml
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+- id: teacher-attempts
+  uses: attempt.collect
+  inputs:
+    tasks: $stages.tasks.tasks
+    solved_by:
+    - $stages.oracle.attempts
+  with:
+    agent: sven
+    model: author
+    environment: environments/vim/environment.yaml
+    attempts: 4
+    concurrency: 384
+    seed: 22
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+- id: practice
+  uses: tasks.pin
+  inputs:
+    collection: $stages.made.tasks
+  with:
+    split: train
+    holdout:
+      percent: 10
+      seed: 41
+      side: kept
+- id: unseen
+  uses: tasks.pin
+  inputs:
+    collection: $stages.made.tasks
+  with:
+    split: train
+    holdout:
+      percent: 10
+      seed: 41
+      side: held
+- id: sft
+  uses: dataset.project
+  inputs:
+    attempts:
+    - $stages.student-attempts.attempts
+    - $stages.teacher-attempts.attempts
+    tasks: $stages.practice.tasks
+  with:
+    projection: native-sft
+    target: student
+    max_block: 16384
+    validation:
+      group_by: task
+      percent: 10
+    seed: 4
+- id: lora
+  uses: model.train
+  inputs:
+    dataset: $stages.sft.dataset
+  with:
+    base: student
+    method: lora
+    seed: 3
+    params:
+      rank: 16
+      alpha: 32
+      steps: 800
+      grad_accum: 4
+      learning_rate: 0.0002
+      weight_decay: 0
+      max_block: 16384
+      base_precision: bf16
+      eval_every: 40
+      patience: 4
+- id: eval-exam
+  uses: evaluation
+  inputs:
+    candidate: $stages.lora.model
+    tasks: $stages.exams.tasks
+  with:
+    plan: eval/vim-exam-transfer.yaml
+    agent: sven
+    baseline: student
+    args: &id001
+    - --config
+    - presets/sven-no-thinking.yaml
+    - --temperature
+    - '0.7'
+    - --top-p
+    - '0.8'
+    - --top-k
+    - '20'
+    files:
+    - presets/sven-no-thinking.yaml
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+    comparisons: 1
+- id: eval-unseen
+  uses: evaluation
+  inputs:
+    candidate: $stages.lora.model
+    tasks: $stages.unseen.tasks
+  with:
+    plan: eval/vim-unseen-transfer.yaml
+    agent: sven
+    baseline: student
+    args: *id001
+    files:
+    - presets/sven-no-thinking.yaml
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+    comparisons: 1
+outputs:
+  dataset: $stages.sft.dataset
+  exam: $stages.eval-exam.evaluation
+  unseen: $stages.eval-unseen.evaluation

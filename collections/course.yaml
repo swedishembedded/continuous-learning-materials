@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The hand-written Vim course the experiments measure on: `eval/` holds its 100 held-out exams and `train/` its practice
+# exercises, as the public dataset swedishembedded/vim-headless-mastery lays them out. Clone that dataset's `eval/` and
+# `train/` into tasks/course/ (README, "Where the inputs come from"); a task's split is the folder it is in.
+schema: splinter.collection/v1
+name: course
+root: tasks/course

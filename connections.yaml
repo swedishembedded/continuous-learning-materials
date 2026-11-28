@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# How the recipes reach their models. Every recipe names its models as `brain:<model>`: an OpenAI-compatible server (the
+# paper's runs used brain, behind a router on this address). Point it at yours here, or override it for a machine in
+# ~/.config/splinter/connections.yaml. A credential is only ever named by the environment variable that holds it.
+connections:
+  brain:
+    protocol: openai
+    url: "http://127.0.0.1:8990/v1"
