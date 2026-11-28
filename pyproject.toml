@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Not a package to install: the repository is run in place (Splinter's operators through bin/run-operator, the
+# examiner as `python -m materials.examination`). This file pins what the code imports beyond the standard library
+# and is part of every operator's pinned code; uv.lock holds the artifact hashes.
+[project]
+name = "continuous-learning-materials"
+version = "0.1.0"
+description = "Materials for reproducing the experiments of the generalized continuous learning paper"
+requires-python = ">=3.12"
+license = "GPL-3.0-only"
+dependencies = [
+  # materials/jsonio.py: canonical and pretty JSON (the exam item digests are over these bytes).
+  "orjson==3.11.9",
+  # materials/signing.py: Ed25519 signatures of verdicts.
+  "cryptography==50.0.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest==9.0.2",
+  # tests/test_recipes.py reads the recipes and operator files.
+  "pyyaml==6.0.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["environments", "materials", "tests"]
+pythonpath = ["."]
+# A passing test leaves nothing in TMPDIR; a failing one keeps its tree for inspection.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1

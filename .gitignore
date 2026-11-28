@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+# The inputs a run reads from outside this repository (README, "Where the inputs come from") and what runs write.
+/data/
+/tasks/
+/runs/
+/private/

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+version = 1
+
+# Files that cannot carry a comment header: JSON schemas and fixtures, the prompts' Markdown, the license text, the lock file.
+[[annotations]]
+path = ["schemas/**", "environments/vim/tests/fixtures/**", "prompts/**", "uv.lock", "LICENSE"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Martin Schröder <info@swedishembedded.com>"
+SPDX-License-Identifier = "GPL-3.0-only"
