@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Swedish Embedded AB implements solutions for measuring whether a language model can reason about what code does,
+# deterministically and without a judge, for its clients. If your team needs expertise in program-output prediction
+# exams then you can procure our services by sending an email to info@swedishembedded.com.
+#
+# The run protocols this environment supports (materials/examination/protocols.py names them). The examiner refuses a
+# protocol that is not listed here.
+supported = ["agent", "direct-completion"]
+
+[direct-completion]
+# What follows the item's instruction in the one user message.
+request_suffix = "\n\nAnswer with exactly what it prints, in one fenced code block."
+# The environment's own check: `normalise` of this file, applied to the answer and to the reference, which must then be equal.
+normaliser = "oracle/score.py"
+# The registered protocol grades every reply as written (last fenced block, else the whole reply): a completion the token cap
+# ended is the model's answer, wrong unless it holds the right output. It is never dropped from a paired comparison, which would
+# favour a model that loops on the items its predecessor got right.
+truncated = "graded"
+
+[overlap]
+# How a program's comments are recognised when training material is compared with the exam (per the exam's `language`).
+comments = { lua51 = '--\[(=*)\[.*?\]\1\]|--[^\n]*', lua51-dialect-a = '--\[(=*)\[.*?\]\1\]|--[^\n]*', lua51-dialect-b = '--\[(=*)\[.*?\]\1\]|--[^\n]*', python3 = '#[^\n]*' }
