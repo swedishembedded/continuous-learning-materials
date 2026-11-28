@@ -3,7 +3,8 @@
 
 # continuous-learning-materials
 
-The materials a third party needs to repeat the experiments of the paper *Generalized continuous learning* (the Lua
+The materials a third party needs to repeat the experiments of the paper *Continuous Learning from Executable Environments: Autonomous Skill Acquisition, Retention, and Transfer in
+Language Models* (the Lua
 program-output prediction family and the Vim source-to-transfer family): the task authoring operators, prompts, schemas and
 recipes of the Vim experiments, and the Lua program generator, its check and the examiner that decides. Nothing else of the
 repository they were taken from is here.
