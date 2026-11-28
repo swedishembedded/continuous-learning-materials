@@ -1,0 +1,164 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (c) 2026 Martin Schröder <info@swedishembedded.com> -->
+
+# continuous-learning-materials
+
+The materials a third party needs to repeat the experiments of the paper *Generalized continuous learning* (the Lua
+program-output prediction family and the Vim source-to-transfer family): the task authoring operators, prompts, schemas and
+recipes of the Vim experiments, and the Lua program generator, its check and the examiner that decides. Nothing else of the
+repository they were taken from is here.
+
+Swedish Embedded AB implements solutions for continuous learning of local models from verified experience, examined by an
+independent party, for its clients. If your team needs expertise in reproducible, independently examined model-improvement
+experiments then you can procure our services by sending an email to info@swedishembedded.com.
+
+**License.** GPL-3.0-only for everything in this repository (`LICENSE`; files that cannot carry a header are covered by
+`REUSE.toml`). The code exists for the paper's reproducibility.
+
+**Orchestration is Splinter's.** There is no second orchestrator here. A recipe is run by Splinter (the paper's artefacts appendix names its
+repository and revision; `splinter.recipe/v2`); the programs in `operators/` are Splinter operators (`splinter.operator/v1`) that it runs as stages;
+`scripts/run-recipe.sh` only configures one `splinter run` or `splinter fork` call.
+
+## What is where
+
+| Path | What | Paper |
+|---|---|---|
+| `recipes/vim-manual/transfer.yaml` | the forward material: tasks authored section by section from the Vim manual, repaired, reviewed, admitted by Vim and the oracle, attempted by the student (eight times) and the teacher (four) | method, authoring from a manual |
+| `recipes/vim-manual/backward.yaml` | the outcome-first material: outcome proposed, proven reachable by search, request written last | method, outcome-first authoring |
+| `recipes/vim-manual/transfer-arms/` | one recipe per arm and seed of the transfer experiment (B, C, D, F, G on 3 seeds, and the student-only arm S); `retention-*.yaml` the retention forks | results: RQ2, RQ3, RQ5 |
+| `recipes/vim-manual/loop/` | generations 1 to 3 of the outcome-first loop | results: RQ4 |
+| `recipes/vim-manual/exam-base.yaml`, `exam-teacher.yaml` | calibration: the base model and the teacher on the 100 exams | results: RQ2 |
+| `operators/`, `materials/operators/`, `bin/run-operator` | the seven Vim operators (`vim.manual.{tasks,refusals,review,fixes}`, `vim.backward.{reproduce,describe,tasks}`) and the program that runs them | method |
+| `prompts/`, `schemas/` | the author's, repairer's, reviewer's and request writer's prompts and the output schemas the agent stages check | method |
+| `presets/`, `eval/`, `environments/vim/environment.yaml` | the agent's settings, the evaluation plans (four attempts on the exams and on the held-out authored tasks), where an attempt runs | design |
+| `environments/vim/` | the Vim task environment: the tool the agent edits with, the image, task admission, the outcome-first pipeline ([README](environments/vim/README.md)) | design, environments |
+| `environments/predict/` | the Lua environment: the program generator, the exam, the check ([README](environments/predict/README.md)) | method, generating practice; examination |
+| `materials/examination/` | the examiner: protocols, paired verdicts, group comparisons, overlap audit | method, the independent examination |
+| `materials/` | the small helpers they share: statistics, signatures, JSON, errors | |
+| `tests/`, `environments/*/tests/` | the tests (`make test`) | |
+
+## Where the inputs come from
+
+A recipe starts from data that is published elsewhere; it is placed under the repository's root, where the recipes name it
+(`tasks/`, `data/` and `runs/` are not tracked).
+
+| Path | What | Source |
+|---|---|---|
+| `data/vim-manual/` | the Vim 9.1 user manual as Markdown with a `#` heading per chapter and a `##` per section (`environments/vim/manual_headings.py IN.md OUT.md` makes the headings from the manual's text) | the manual `usr_*.txt` of Vim 9.1 |
+| `tasks/course/eval/`, `tasks/course/train/` | the hand-written Vim course: 100 held-out exams and its practice exercises. `collections/course.yaml` names `tasks/course` | the Hugging Face dataset `swedishembedded/vim-headless-mastery` (`eval/`, `train/`) |
+| `tasks/forward/train/`, `tasks/backward/train/` | the tasks the paper's runs authored (1026 forward, 467 outcome-first), for runs that start from them instead of authoring afresh | the Hugging Face dataset `swedishembedded/vim-headless-mastery-manual` (`train-forward/`, `train-backward/`) |
+
+```bash
+mkdir -p data tasks/course
+git clone https://huggingface.co/datasets/swedishembedded/vim-headless-mastery data/vim-headless-mastery
+cp -r data/vim-headless-mastery/eval data/vim-headless-mastery/train tasks/course/
+```
+
+The datasets are cloned with git (`git lfs`, `hf auth login` for a private dataset), as the paper's reproduction appendix does.
+The recipes of the arms and the loop do not start from the published tasks: they author them (the first stages of every recipe),
+so a run of them needs the manual and a model that can author. The appendix's shorter route (the published tasks, an
+`attempt.collect` stage and the datasets it lists) uses recipes it generates, not these.
+
+## Running a recipe
+
+Splinter finds this repository's operators by itself: `operators/NAME.yaml` declares the ports, the parameters and the `command`
+(`./bin/run-operator MODULE --mode MODE`, a stdlib-only launcher that puts the repository on the import path and runs
+`materials.operators.MODULE`), and `code`, the repository paths the operator is made of (pinned: a change to them is a change
+of every product it made). The operators read their inputs and write their product only where Splinter points them, run
+Vim as `vim` from `PATH` (Debian's Vim 9.1 in the paper), and need nothing else installed. Run Splinter from this
+repository's root so that the paths of a recipe (`prompts/`, `schemas/`, `presets/`, `eval/`, `environments/`) resolve.
+
+```bash
+make recipe/validate RECIPE=recipes/vim-manual/transfer.yaml            # every recipe: splinter validate
+make recipe/run RUN=forward RECIPE=recipes/vim-manual/transfer.yaml     # splinter run -> runs/forward
+make recipe/run RUN=arm-b-s1 PARENT=forward \
+     RECIPE=recipes/vim-manual/transfer-arms/vim-manual-transfer-arm-b-s1.yaml   # splinter fork of that run
+```
+
+The machine side is the model servers: `connections.yaml` names one OpenAI-compatible server for the models the recipes call
+`brain:...` (the paper served Qwen3-4B, Qwen3-8B and the Qwen3.8-27B-FP8 author with brain, behind a router); the environment
+variables of `scripts/run-recipe.sh` point it at yours and at the store a training job writes its adapter to. The versions
+the paper used (Splinter, sven, brain) are in its artefacts appendix.
+
+Every recipe passes `splinter validate` once its inputs are in place (the manual, the course tasks and, for the second and third
+loop generations, the earlier generation's finished run). Order: `transfer.yaml` and `backward.yaml` make the material (and the attempts on it); every arm fork reuses their stages
+unchanged, so each arm trains on the same tasks and trajectories; a retention fork continues an arm's run; the loop's
+generations run in order, each naming the earlier generation's run directory (`runs/loop-g1`, `runs/loop-g2`) as its
+champion.
+
+## The Vim environment
+
+See [`environments/vim/README.md`](environments/vim/README.md). Every task is a Harbor task (`environment/`, `instruction.md`,
+`solution/`, `tests/`, `task.toml`) whose agent has one tool, headless Vim, and whose grade is the files it leaves compared
+byte for byte with the expected ones. The authoring operators run Vim on the model's proposed commands to compute the expected
+files, so a task is admitted only when its reference reproduces the result.
+
+## The Lua environment and the examiner
+
+`environments/predict/` generates and checks the Lua exam (see its README). The examiner, `python -m materials.examination`,
+puts the exam to candidates served by OpenAI-compatible servers someone else started, grades each reply by the check, and
+computes the verdicts the paper reports:
+
+```bash
+python3 -m materials.examination keygen private/verdict.key              # your own signing key
+python3 -m materials.examination examine --collection private/exam/predict-NAME --private private \
+    --brain /path/to/serving-binary --api-key-file private/api.key --endpoint http://127.0.0.1:8811/v1 \
+    --base-model MODEL --candidate candidate.json --training-tasks training-tasks.jsonl --out verdict.json
+python3 -m materials.examination examine-groups --plan group-plan.toml --out groups.json ...   # lineage-level comparison
+```
+
+- `examine` is one candidate against its predecessor (the base model served as it is, or another candidate): the paired
+  sign test over the items, the family-clustered gain, the audit of the candidate's training programs against the exam, and
+  the burn record of a sealed exam. `examine-groups` compares groups of candidates by a plan (the mean share right of one
+  group against another's, bootstrap and family-clustered intervals, strata by the base model's answer and by template
+  set); `candidates` examines an inbox of candidates into an outbox and decides a plan over the verdicts. The statistics
+  are in `materials/stats.py`; the grading in `materials/examination/protocols.py` and `environments/predict/protocols.toml`.
+- A verdict is signed with an Ed25519 key (`materials/signing.py`). **The verdicts of the paper were signed with the
+  examiner's private key, which is not published, so their signatures cannot be verified publicly.** The verdict computation
+  is the code here; a repetition signs its own verdicts with its own key (`keygen`, `verify`), and the aggregates the paper
+  reports are in its evidence files. No key, seed or sealed exam is in this repository.
+- The group verdict code (`groups.py`, `plan.py`, `candidates.py`) is the last revision of the examiner that held it. It follows the
+  build that decided the paper's Lua run by later additions only (the `weight` option of a group plan, whose default is the
+  earlier behaviour).
+- The paper's exam is sealed: it was drawn from a seed only the examiner holds, so it is not published and cannot be redrawn;
+  `generate-exam` draws a new one.
+
+## Tests
+
+`make test` (needs `uv` for the pinned dependencies, and `vim` on `PATH`) runs everything: the Vim tool and task
+admission, the outcome-first pipeline, the exam generator and check, the examiner, and the repository's own checks
+(`tests/test_repository.py`: every file a recipe or operator names is in the repository, the license headers, and that the
+name of the private repository these materials came from appears nowhere, nor an internal path, host name or date). Tests
+that need something this repository does not hold skip, and say so: the pinned Lua 5.1.5 build (see
+[`environments/predict/README.md`](environments/predict/README.md) and `environments/predict/tests/conftest.py`), the
+counterfactual Lua dialect interpreters, and the published Vim tasks (`MATERIALS_TASKS=tasks make test/vim` checks that
+the reference answer of every downloaded task is one call of the tool that yields its expected files).
+
+## How this differs from the runs
+
+The code is the code of the runs with these changes, each for the repository to stand alone:
+
+- Names. The package, the operator command, the schema strings, the metadata keys of a generated task (`family`,
+  `category`, `difficulty`, ... in `task.toml`; Splinter reads the family from either spelling), the verifier library a task
+  ships (`tests/materials/`) and the tool's path in the image (`/opt/materials/vim/vim_mcp.py`) have other names than in the
+  published datasets, which keep the earlier ones. A task this repository writes is therefore not byte-identical to a published
+  one, and a recipe's stage hashes differ from the runs'.
+- Task writing. The earlier tool laid each admitted task out in its own collection format, built a git snapshot of its
+  starting files and compiled that into a Harbor task. `environments/vim/harbor_task.py` writes the Harbor task directly
+  (the same files, the same instruction, reference and expected bytes; the snapshot, the dataset card and the compile
+  record are not written). Only the in-place verifier path survives: `tests/test.sh` compares the workspace the agent
+  worked in.
+- The exam courses. The recipes compiled the course's source tasks into the exams in a stage; they now pin the published
+  compiled tasks (`collections/course.yaml`, above), which are the same tasks. The retention forks therefore evaluate on the
+  public practice exercises of the course, not on the 228 practice tasks of the runs (the 60 composite tasks are not
+  published).
+- The preset `presets/sven-no-thinking.yaml` is the later file, which also caps the agent's tool rounds at the registered 60;
+  the paper's appendix writes the earlier one without that line (the recipes' turn budget is 60 in both).
+- The recipes' `champion:` models name the earlier generation's run directory under `runs/`.
+
+## Not here
+
+The tasks, trajectories, datasets and adapters of the runs (published separately), the exam seed and the sealed exams, every
+signing key, the pinned Lua binary, the counterfactual dialect interpreters, the reinforcement-learning and hindsight
+recipes, the earlier authoring generations (tier-based, range) that the paper does not report, and the other environments
+and machinery of the repository these materials came from.
