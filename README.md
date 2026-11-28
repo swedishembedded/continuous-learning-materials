@@ -113,10 +113,12 @@ python3 -m materials.examination examine-groups --plan group-plan.toml --out gro
   group against another's, bootstrap and family-clustered intervals, strata by the base model's answer and by template
   set); `candidates` examines an inbox of candidates into an outbox and decides a plan over the verdicts. The statistics
   are in `materials/stats.py`; the grading in `materials/examination/protocols.py` and `environments/predict/protocols.toml`.
-- A verdict is signed with an Ed25519 key (`materials/signing.py`). **The verdicts of the paper were signed with the
-  examiner's private key, which is not published, so their signatures cannot be verified publicly.** The verdict computation
-  is the code here; a repetition signs its own verdicts with its own key (`keygen`, `verify`), and the aggregates the paper
-  reports are in its evidence files. No key, seed or sealed exam is in this repository.
+- A verdict made by this code is signed with an Ed25519 key (`materials/signing.py`). **The paper's Lua group verdicts
+  (`data/rsi5-groups-G*.json` of the paper) carry an HMAC-SHA256 code made with the examiner's secret key: a shared-secret
+  code that only the key's holder can check, so they cannot be verified publicly, and this repository does not carry that
+  older scheme.** The verdict computation is the code here; a repetition signs its own verdicts with its own key (`keygen`,
+  `verify`), and the aggregates the paper reports are in its evidence files. No key, seed or sealed exam is in this
+  repository.
 - The group verdict code (`groups.py`, `plan.py`, `candidates.py`) is the last revision of the examiner that held it. It follows the
   build that decided the paper's Lua run by later additions only (the `weight` option of a group plan, whose default is the
   earlier behaviour).
