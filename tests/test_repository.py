@@ -125,7 +125,7 @@ def named_path(value) -> bool:
 
 
 def test_there_are_recipes_studies_and_operators_to_check() -> None:
-    assert len(RECIPES) == 6 and len(STUDIES) == 2 and len(OPERATORS) == 8
+    assert len(RECIPES) == 6 and len(STUDIES) == 2 and len(OPERATORS) == 9
 
 
 @pytest.mark.parametrize("recipe", RECIPES, ids=lambda p: p.relative_to(ROOT).as_posix())
@@ -180,9 +180,12 @@ def test_an_operator_is_made_of_files_that_are_in_the_repository_and_runs_a_modu
     assert "materials" in document["code"] and any(c.startswith("environments/") for c in document["code"])
 
 
-def test_every_stage_that_uses_a_repository_operator_finds_it() -> None:
+def test_every_repository_operator_is_used_and_found() -> None:
+    """Each operator is used by a recipe's stage or named as a protected plan's examiner, and each one used is here."""
     names = {yaml.safe_load(o.read_text())["name"] for o in OPERATORS}
     used = {stage["uses"] for r in RECIPES for stage in yaml.safe_load(r.read_text())["stages"] if stage["uses"].split(".")[0] in {"vim", "predict"}}
+    examiners = {(yaml.safe_load(p.read_text()).get("authority") or {}).get("operator") for p in sorted((ROOT / "eval").glob("*.yaml"))}
+    used |= examiners - {None}
     assert used == names, (used ^ names)
 
 

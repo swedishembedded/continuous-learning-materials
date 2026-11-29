@@ -114,6 +114,20 @@ python3 -m materials.examination examine --collection private/exam/predict-NAME 
 python3 -m materials.examination examine-groups --plan group-plan.toml --out groups.json ...   # lineage-level comparison
 ```
 
+As the examiner of a Splinter protected plan it is the operator `exam.sealed` (`operators/exam.sealed.yaml`): `sealed: true`
+in `recipes/predict/learn.yaml` has it examine the trained candidate on the sealed exam (`eval/predict-sealed.yaml`, whose
+public key a repetition puts at `keys/examiner.pub`). The exam, the private directory and the servers are the examiner
+machine's grant to the operator, as variables and the paths they name; the learner's recipe reads none of them:
+
+```yaml
+operators:                       # the examiner machine's splinter configuration
+  exam.sealed:
+    network: true
+    read: [/srv/exam, /srv/serving]
+    write: [/srv/examiner-private]
+    env: [EXAMINER_COLLECTION, EXAMINER_PRIVATE, EXAMINER_BRAIN, EXAMINER_API_KEY_FILE, EXAMINER_ENDPOINT, EXAMINER_BASE_MODEL]
+```
+
 - `examine` is one candidate against its predecessor (the base model served as it is, or another candidate): the paired
   sign test over the items, the family-clustered gain, the audit of the candidate's training programs against the exam, and
   the burn record of a sealed exam. `examine-groups` compares groups of candidates by a plan (the mean share right of one

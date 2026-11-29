@@ -43,7 +43,7 @@ def run_examination(args: argparse.Namespace, root: Path) -> tuple[bool, dict]:
         return verdict["valid"], {k: verdict[k] for k in _SHOWN}
     if args.candidate is None:
         raise UsageError("examine needs --candidate FILE (or --baseline-only, --null-replicate)")
-    verdict = examine(ex, load_candidate(args.candidate), load_candidate(args.predecessor) if args.predecessor else None, args.training_tasks,
+    verdict = examine(ex, load_candidate(args.candidate), load_candidate(args.predecessor, provenance=False) if args.predecessor else None, args.training_tasks,
                       args.earlier_training_tasks, predecessor_material=args.predecessor_training_tasks)
     if args.out:
         atomic_write_bytes(args.out, dumps_pretty(verdict))

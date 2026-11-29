@@ -9,7 +9,9 @@
 # programs from one seed and an exam from another, no exam program a practice one (operators/predict.tasks.yaml); the
 # student practises only what it can just learn (probed, kept when it passes sometimes), the oracle proves every task, the
 # student and the teacher attempt them, and an adapter trained on the verified attempts is measured against the student on
-# the exam and on held-out practice. The only domain code is the generator; everything else is Splinter's.
+# the exam and on held-out practice. With `sealed: true` the paper's examiner also examines it on its sealed exam
+# (eval/predict-sealed.yaml), which this recipe never reads. The only domain code is the generator and the examiner;
+# everything else is Splinter's.
 schema: splinter.recipe/v2
 name: predict-learn
 params:
@@ -19,6 +21,9 @@ params:
   exam_seed:
     type: integer
     default: 2
+  sealed:
+    type: boolean
+    default: false
 models:
   student: brain:Qwen/Qwen3-4B
   teacher: brain:Qwen/Qwen3.8-27B-FP8
@@ -112,6 +117,20 @@ stages:
       train_seed: 9
       exam_plan: eval/predict-exam.yaml
       unseen_plan: eval/predict-exam.yaml
+- id: sealed
+  when: $params.sealed
+  uses: recipe
+  inputs:
+    candidate: $stages.arm.model
+  with:
+    recipe: std:assessment.independent@1
+    models:
+      baseline: student
+    agents:
+      agent: student
+    params:
+      plan: eval/predict-sealed.yaml
+      purpose: target
 outputs:
   dataset: $stages.arm.dataset
   exam: $stages.arm.exam

@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
-"""The examiner end to end: ``python -m materials.examination`` against a stand-in OpenAI-compatible server that answers the
-exam's programs (``print(N)`` prints ``N``) right or wrong by the model it is asked for, then checks the signed verdict."""
+"""The examiner end to end: ``python -m materials.examination``, and the same examiner as Splinter's ``exam.sealed`` operator,
+against a stand-in OpenAI-compatible server that answers the exam's programs (``print(N)`` prints ``N``) right or wrong by the model
+it is asked for, then checks the signed verdict."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -16,6 +19,7 @@ import pytest
 
 from materials.examination.__main__ import main
 from materials.signing import load_public_key, verify
+from tests.operator_run import NEEDS_SDK, run
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE, CANDIDATE, ADAPTER = "base-model", "base-model:candidate", "sha256:" + "a" * 64
@@ -93,3 +97,40 @@ def test_a_candidate_is_examined_against_the_baseline_and_the_verdict_is_signed_
     assert main(["verify", str(verdict_file), "--public-key", str(public)]) == 1, "an edited verdict does not verify"
     assert main(["examine", *serving, "--baseline-only"]) == 0
     assert '"baseline_items_right": 12' in capsys.readouterr().out
+
+
+@NEEDS_SDK
+def test_the_examiner_is_splinters_examiner_of_a_protected_plan(tmp_path: Path, endpoint: str) -> None:
+    """The ``exam.sealed`` operator examines the candidate Splinter hands it (``candidate/candidate.json`` as Splinter writes it,
+    and a champion predecessor recording no builds) on the machine's sealed exam and servers, and writes the signed verdict."""
+    private = tmp_path / "private"
+    assert main(["keygen", str(private / "verdict.key")]) == 0
+    (tmp_path / "key").write_text("key\n")
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "candidate.json").write_text(json.dumps({"adapter": str(tmp_path / "adapter.safetensors"), "adapter_digest": ADAPTER,
+                                                          "series": "lora", "step": 0, "proposer_commit": "splinter 0.3.0", "brain_commit": "b"}))
+    grants = {"EXAMINER_COLLECTION": str(exam_collection(tmp_path)), "EXAMINER_PRIVATE": str(private), "EXAMINER_BRAIN": str(tmp_path / "key"),
+              "EXAMINER_API_KEY_FILE": str(tmp_path / "key"), "EXAMINER_ENDPOINT": endpoint, "EXAMINER_BASE_MODEL": BASE}
+    path = f"{Path(sys.executable).parent}:{os.environ['PATH']}"
+    done = run("exam.sealed", tmp_path, {"candidate": [str(candidate)], "model": [str(tmp_path)]}, env=grants, path=path)
+    assert done.returncode == 0, done.stdout + done.stderr
+    verdict = json.loads((tmp_path / "out" / "verdict.json").read_text())
+    assert verdict["schema"] == "materials.examination/2" and verdict["valid"] and verdict["step_holds"]
+    assert verdict["candidate"]["adapter_digest"] == ADAPTER and verdict["predecessor"]["adapter_digest"] is None
+    assert verify(verdict, load_public_key(private / "verdict.key.pub"))
+
+    # Against a champion: its record names its adapter, not the builds that made it (a verdict records only the candidate's).
+    predecessor = tmp_path / "predecessor"
+    predecessor.mkdir()
+    (predecessor / "predecessor.json").write_text(json.dumps({"adapter": str(tmp_path / "champion.safetensors"), "adapter_digest": ADAPTER,
+                                                              "series": "lora", "step": 0}))
+    done = run("exam.sealed", tmp_path, {"candidate": [str(candidate)], "predecessor": [str(predecessor)], "model": [str(tmp_path)]},
+               env=grants, path=path)
+    assert done.returncode == 0, done.stdout + done.stderr
+    verdict = json.loads((tmp_path / "out" / "verdict.json").read_text())
+    assert verdict["predecessor"]["adapter_digest"] == ADAPTER and verdict["kept_predecessor"]
+
+    # A machine that grants the examiner nothing has no examiner: it says what is missing.
+    done = run("exam.sealed", tmp_path, {"candidate": [str(candidate)], "model": [str(tmp_path)]}, path=path)
+    assert done.returncode == 3 and "EXAMINER_COLLECTION" in done.stdout.splitlines()[-1]

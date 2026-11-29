@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The sealed prediction exam: the candidate is examined by the paper's examiner (operators/exam.sealed.yaml) on the examiner's
+# machine, never on tasks of the learner's, and its verdict counts only signed under the examiner's public key. A repetition
+# puts its own examiner's public key (`python3 -m materials.examination keygen`, the `.pub` beside the key) at
+# keys/examiner.pub; no key is in this repository.
+schema: splinter.evalplan/v1
+attempts: 1
+seed: 20261130
+decision:
+  alpha: 0.05
+authority:
+  operator: exam.sealed
+  public_key: keys/examiner.pub

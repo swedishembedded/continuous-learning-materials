@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The paper's examiner as the examiner of a protected evaluation plan (materials/operators/exam_sealed.py): it puts the sealed
+# exam to the candidate on the examiner's servers and signs the verdict. Everything it needs beyond the candidate is the
+# examiner machine's grant: the sealed exam, the private directory, the servers and their key, as EXAMINER_* variables, and the
+# paths they name. Its program runs on the machine's python3, which must hold the examiner's dependencies (pyproject.toml).
+schema: splinter.operator/v1
+name: exam.sealed
+summary: the paper's examiner of a candidate on the sealed exam, its verdict signed
+inputs:
+- name: candidate
+  kind: files
+- name: predecessor
+  kind: files
+  optional: true
+- name: model
+  kind: model
+output:
+  name: verdict
+  kind: evaluation
+parameters:
+  type: object
+  additionalProperties: false
+network: true
+env:
+- EXAMINER_COLLECTION
+- EXAMINER_PRIVATE
+- EXAMINER_BRAIN
+- EXAMINER_API_KEY_FILE
+- EXAMINER_ENDPOINT
+- EXAMINER_BASE_MODEL
+- EXAMINER_SIGNING_KEY
+reproducibility: nondeterministic
+command:
+- ./bin/run-operator
+- exam_sealed
+code:
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/predict
+- pyproject.toml

@@ -77,13 +77,17 @@ class Examiner:
             raise UsageError("the tolerated failure rate must be in [0, 1)")
 
 
-def load_candidate(path: Path) -> dict:
+def load_candidate(path: Path, provenance: bool = True) -> dict:
+    """The candidate file at ``path``; with ``provenance``, the builds that made it are required (a predecessor's are not: a
+    verdict records only the examined candidate's)."""
     try:
         candidate = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
         raise UsageError(f"{path}: not a candidate ({exc})") from None
     if not isinstance(candidate, dict) or not (candidate.get("adapter_digest") or ("series" in candidate and "step" in candidate)):
         raise UsageError(f"{path}: a candidate names its series and step, or its adapter_digest")
+    if not provenance:
+        return candidate
     # Provenance a verdict records: which build of the proposing system and of brain made the candidate. Missing or under
     # another name is refused, never recorded as null.
     for field in ("proposer_commit", "brain_commit"):
