@@ -353,3 +353,42 @@ def solve_sh(calls: tuple[tuple[str, ...], ...], replayed: bool = False) -> str:
         lines.append(f"# call {number}\ncat > \"${{script}}\" <<'{end}'\n{script}\n{end}\n"
                      + 'vim -Nu NONE -i NONE -n -es -Z -S "${script}" </dev/null || true\n')
     return "".join(lines)
+
+
+def repair_items(refusals: list[Refusal]) -> list[tuple[str, dict]]:
+    """The refused proposals a model can repair, as the items of a fan-out in id order: each holds the proposal and
+    Vim's reason. A proposal that only repeats an admitted task is not repairable and is left out."""
+    made = []
+    for r in sorted(refusals, key=lambda r: (r.title, r.reason)):
+        if not r.proposal or "exists" in r.reason:
+            continue
+        name = fingerprint("repair", [r.title, r.reason, json.dumps(r.proposal, sort_keys=True)])[:16]
+        made.append((name, {"proposal.json": r.proposal, "problem.txt": r.reason + "\n"}))
+    return sorted(made, key=lambda m: m[0])
+
+
+def review_fanout(admitted: list[Admitted]) -> list[tuple[str, dict]]:
+    """The items a reviewer is shown: one per admitted task, or per step of a task written as steps."""
+    return sorted(((item, {"review.json": shown}) for a in admitted for item, shown in review_items(a).items()),
+                  key=lambda m: m[0])
+
+
+def fix_items(admitted: list[Admitted], reviewed: dict[str, dict]) -> list[tuple[str, dict]]:
+    """The tasks the reviewer did not find consistent, as the items of a repair fan-out: the proposal as written and what
+    the reviewer found (for each step that failed), with the files after it, so that the author sees the difference."""
+    made = []
+    for a in sorted(admitted, key=lambda a: a.name):
+        found = []
+        for item, shown in review_items(a).items():
+            answer = reviewed.get(item)
+            if answer is not None and answer.get("verdict") == "ok":
+                continue
+            if answer is None:
+                answer = {"verdict": "not reviewed", "why": "no answer"}
+            where = f"step {item.rsplit('.', 1)[1]}" if a.states else "the result"
+            files = "".join(f"\n{name}:\n{text}" for name, text in shown["after"].items())
+            found.append(f"The review found {where} does not match its requirement ({answer['verdict']}): {answer['why']}\n"
+                         f"The files after it:\n{files}\n")
+        if found:
+            made.append((a.name, {"proposal.json": proposal_of(a.candidate), "problem.txt": "\n".join(found)}))
+    return made

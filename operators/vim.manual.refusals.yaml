@@ -6,35 +6,26 @@
 # stage that returns the corrected task. The proposals are the same sets vim.manual.tasks is given.
 schema: splinter.operator/v1
 name: vim.manual.refusals
-revision: 1
 summary: the refused vim task proposals, with the reason each was refused
 inputs:
-  - name: proposals
-    kind: files
-    many: true
-    optional: false
-  - name: earlier
-    kind: files
-    many: false
-    optional: true
+- name: proposals
+  kind: files
+  many: true
+- name: earlier
+  kind: files
+  optional: true
 output:
   name: refused
   kind: files
-  many: false
-  optional: false
-parameters:
-  type: object
-  additionalProperties: false
-reproducibility: deterministic
 command:
-  - ./bin/run-operator
-  - vim_manual
-  - --mode
-  - refusals
+- ./bin/run-operator
+- vim_manual
+- --mode
+- refusals
 code:
-  - bin/run-operator
-  - materials
-  - environments/__init__.py
-  - environments/vim
-  - pyproject.toml
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/vim
+- pyproject.toml
 timeout_seconds: 1800

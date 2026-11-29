@@ -66,7 +66,9 @@ so a run of them needs the manual and a model that can author. The appendix's sh
 Splinter finds this repository's operators by itself: `operators/NAME.yaml` declares the ports, the parameters and the `command`
 (`./bin/run-operator MODULE --mode MODE`, a stdlib-only launcher that puts the repository on the import path and runs
 `materials.operators.MODULE`), and `code`, the repository paths the operator is made of (pinned: a change to them is a change
-of every product it made). The operators read their inputs and write their product only where Splinter points them, run
+of every product it made). The operator modules hold the wiring of a request to the Vim environment's functions alone: they
+read and write Splinter's products through its operator SDK (`splinter_operator`), which Splinter puts on their import path
+when it runs them. The operators read their inputs and write their product only where Splinter points them, run
 Vim as `vim` from `PATH` (Debian's Vim 9.1 in the paper), and need nothing else installed. Run Splinter from this
 repository's root so that the paths of a recipe (`prompts/`, `schemas/`, `presets/`, `eval/`, `environments/`) resolve.
 
@@ -131,7 +133,9 @@ python3 -m materials.examination examine-groups --plan group-plan.toml --out gro
 
 ## Tests
 
-`make test` (needs `uv` for the pinned dependencies, and `vim` on `PATH`) runs everything: the Vim tool and task
+`make test` (needs `uv` for the pinned dependencies, and `vim` on `PATH`; the tests that run an operator as Splinter does
+also need its SDK, from a `splinter` on `PATH` or `SPLINTER_OPERATOR_SDK=DIR` as `splinter operator-sdk --out DIR`
+writes it) runs everything: the Vim tool and task
 admission, the outcome-first pipeline, the exam generator and check, the examiner, and the repository's own checks
 (`tests/test_repository.py`: every file a recipe or operator names is in the repository, the license headers, and that the
 name of the private repository these materials came from appears nowhere, nor an internal path, host name or date). Tests

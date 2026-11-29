@@ -7,26 +7,21 @@
 # (materials/operators/vim_manual.py, environments/vim/manual_tasks.py).
 schema: splinter.operator/v1
 name: vim.manual.tasks
-revision: 1
 summary: verified vim practice tasks from a model's proposals
 inputs:
-  - name: proposals
-    kind: files
-    many: true
-    optional: false
-  - name: earlier
-    kind: files
-    many: false
-    optional: true
-  - name: reviews
-    kind: files
-    many: true
-    optional: true
+- name: proposals
+  kind: files
+  many: true
+- name: earlier
+  kind: files
+  optional: true
+- name: reviews
+  kind: files
+  many: true
+  optional: true
 output:
   name: tasks
   kind: files
-  many: false
-  optional: false
 parameters:
   type: object
   properties:
@@ -34,14 +29,15 @@ parameters:
       type: integer
       minimum: 1
   additionalProperties: false
-reproducibility: deterministic
 command:
-  - ./bin/run-operator
-  - vim_manual
+- ./bin/run-operator
+- vim_manual
+- --mode
+- tasks
 code:
-  - bin/run-operator
-  - materials
-  - environments/__init__.py
-  - environments/vim
-  - pyproject.toml
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/vim
+- pyproject.toml
 timeout_seconds: 1800

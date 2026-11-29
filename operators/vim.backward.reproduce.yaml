@@ -7,31 +7,23 @@
 # refused (materials/operators/vim_backward.py, environments/vim/backward_tasks.py).
 schema: splinter.operator/v1
 name: vim.backward.reproduce
-revision: 1
 summary: reproduce tasks (make the files exactly the target shown) from proposed vim outcomes
 inputs:
-  - name: proposals
-    kind: files
-    many: true
-    optional: false
+- name: proposals
+  kind: files
+  many: true
 output:
   name: tasks
   kind: files
-  many: false
-  optional: false
-parameters:
-  type: object
-  additionalProperties: false
-reproducibility: deterministic
 command:
-  - ./bin/run-operator
-  - vim_backward
-  - --mode
-  - reproduce
+- ./bin/run-operator
+- vim_backward
+- --mode
+- reproduce
 code:
-  - bin/run-operator
-  - materials
-  - environments/__init__.py
-  - environments/vim
-  - pyproject.toml
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/vim
+- pyproject.toml
 timeout_seconds: 1800

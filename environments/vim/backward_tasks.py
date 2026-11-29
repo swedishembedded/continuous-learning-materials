@@ -386,3 +386,63 @@ def final_task(item: dict, answer: dict, known: set[str]) -> manual.Admitted:
                                  tuple(_commands(calls)), tuple(item.get("ideas", ())))
     return manual.Admitted(candidate, dict(after), manual.steps(candidate.commands),
                            name=name_of("backward", title, [request, before, after]), kind=BACKWARD, calls=calls)
+
+
+ITEM = "describe.json"
+
+
+def passed_calls(trials: Iterator[tuple[Path, dict]]) -> tuple[dict[str, list[list[Call]]], set[str]]:
+    """The vim server calls that changed a file of every passed attempt among ``trials`` (each with the directory its
+    trace path is under), by task name, read from its trajectory; and the names of the tasks some attempt passed (a passed
+    attempt without a readable trajectory still counts as solved)."""
+    paths: dict[str, list[list[Call]]] = {}
+    solved: set[str] = set()
+    for base, row in trials:
+        if not (row.get("grade") or {}).get("passed"):
+            continue
+        name = row["task"].split("/")[-1]
+        solved.add(name)
+        trace = (row.get("trace") or {}).get("path")
+        found = next((p for p in (base / trace, base.parent / trace) if p.is_file()), None) if trace else None
+        if found is not None:
+            paths.setdefault(name, []).append(tool_calls(json.loads(found.read_text()), changed_only=True))
+    return paths, solved
+
+
+def describe_items(admitted: list[manual.Admitted], trials: Iterator[tuple[Path, dict]]) -> tuple[list[tuple[str, dict]], list[tuple[str, str]]]:
+    """The solved reproduce tasks as the items of a fan-out for the writer of the request: each with the shortest
+    solution among its passed attempts (by the calls that changed a file) that Vim reproduces. A task no attempt solved,
+    or whose every passing solution Vim does not reproduce or that typed the target again, is rejected with the reason."""
+    paths, solved = passed_calls(trials)
+    made, rejected = [], []
+    for a in sorted(admitted, key=lambda a: a.name):
+        best, reasons = None, []
+        for calls in sorted(paths.get(a.name, []), key=lambda calls: size(tuple(calls))):
+            try:  # the shortest that Vim reproduces; replaying the longer ones would cost Vim's time for nothing
+                best = solution(a.candidate.files, a.expected, calls)
+                break
+            except Rejected as why:
+                reasons.append(str(why))
+        if best is None:
+            reason = reasons[0] if reasons else ("no passed attempt has a readable trajectory" if a.name in solved
+                                                 else "no attempt reproduced the target")
+            rejected.append((a.name, reason))
+            continue
+        made.append((a.name, {ITEM: describe_item(a, best)}))
+    return made, rejected
+
+
+def final_tasks(items: list[tuple[str, dict]], answers: dict[str, dict]) -> tuple[list[manual.Admitted], list[Refusal]]:
+    """The final tasks of the described items (each its id and its describe item) whose written request passes, and the
+    refusals of the others."""
+    known: set[str] = set()
+    admitted, refused = [], []
+    for item_id, item in items:
+        answer = answers.get(item_id)
+        try:
+            if answer is None:
+                raise Rejected("no request was written")
+            admitted.append(final_task(item, answer, known))
+        except Rejected as why:
+            refused.append(Refusal(item_id, str(why), {}))
+    return admitted, refused

@@ -15,6 +15,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+SDK = os.environ.get("SPLINTER_OPERATOR_SDK")
+pytestmark = pytest.mark.skipif(SDK is None, reason="needs the operator SDK: splinter operator-sdk on PATH, or SPLINTER_OPERATOR_SDK=DIR")
 REQUEST_SCHEMA = "splinter.operator-request/1"
 
 
@@ -28,7 +30,7 @@ def run(operator: str, tmp_path: Path, inputs: dict, parameters: dict | None = N
                                    "out": str(out), "repository": str(ROOT)}))
     program = str(ROOT / command[0].removeprefix("./"))
     return subprocess.run([program, *command[1:], "--request", str(request)], cwd=out, capture_output=True, text=True, check=False,
-                          env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "TMPDIR": str(tmp_path)})
+                          env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "TMPDIR": str(tmp_path), "PYTHONPATH": SDK or ""})
 
 
 def agent_product(root: Path, answers: dict[str, dict]) -> Path:
@@ -86,5 +88,6 @@ def test_an_operator_that_admits_nothing_rejects_its_input_with_the_reason(tmp_p
 def test_a_request_of_another_schema_is_refused(tmp_path: Path) -> None:
     request = tmp_path / "request.json"
     request.write_text(json.dumps({"schema": "something.else/1"}))
-    done = subprocess.run([str(ROOT / "bin" / "run-operator"), "vim_manual", "--request", str(request)], capture_output=True, text=True, check=False)
+    done = subprocess.run([str(ROOT / "bin" / "run-operator"), "vim_manual", "--mode", "tasks", "--request", str(request)],
+                          capture_output=True, text=True, check=False, env={"PATH": os.environ["PATH"], "PYTHONPATH": SDK or ""})
     assert done.returncode == 2 and REQUEST_SCHEMA in done.stderr

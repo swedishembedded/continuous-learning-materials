@@ -157,10 +157,11 @@ def test_a_recipe_binds_every_operator_port_by_name_and_only_those(recipe: Path)
             continue
         ports = {p["name"]: p for p in yaml.safe_load(operator.read_text())["inputs"]}
         bound = stage.get("inputs", {})
-        assert set(bound) <= set(ports) and {n for n, p in ports.items() if not p["optional"]} <= set(bound), stage["id"]
+        # A port is one product and required unless its operator file says otherwise.
+        assert set(bound) <= set(ports) and {n for n, p in ports.items() if not p.get("optional", False)} <= set(bound), stage["id"]
         for name, value in bound.items():
             values = value if isinstance(value, list) else [value]
-            assert ports[name]["many"] == isinstance(value, list), (stage["id"], name)
+            assert ports[name].get("many", False) == isinstance(value, list), (stage["id"], name)
             for v in values:
                 producer = kinds.get(v.split(".")[1]) if v.startswith("$stages.") else None
                 if producer == "attempt.collect":

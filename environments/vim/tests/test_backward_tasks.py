@@ -145,16 +145,34 @@ def agent_product(root: Path, answers: dict[str, dict]) -> Path:
     return root
 
 
-def describe_items(tmp_path: Path) -> tuple[Path, str]:
-    from materials.operators.vim_backward import write_describe
+def trials_of(product: Path) -> list[tuple[Path, dict]]:
+    """The trials of an attempt product with the directory their trace paths are under, as the operator reads them."""
+    return [(product, json.loads(line)) for line in (product / "trials.jsonl").read_text().splitlines()]
 
+
+def describe_items(tmp_path: Path) -> tuple[Path, str]:
+    """The describe fan-out of the reproduce task, written as the operator writes it (``items.json``, ``describe.json``)."""
     ok, _ = reproduce()
     name = ok[0].name
     longer = (("args stock.csv", "g/broken/d", "write"), ("args stock.csv", "2,$sort", "write"), EDITS[1])
     product = attempts_product(tmp_path / "attempts", name, [(False, [EDITS[0]]), (True, list(longer)), (True, list(EDITS))])
-    (tmp_path / "items").mkdir()
-    assert write_describe(tmp_path / "items", ok, [product]) == 0
-    return tmp_path / "items", name
+    made, rejected = backward.describe_items(ok, trials_of(product))
+    items = tmp_path / "items"
+    for item, files in made:
+        (items / item).mkdir(parents=True)
+        (items / item / backward.ITEM).write_text(json.dumps(files[backward.ITEM]))
+    (items / "items.json").write_text(json.dumps({"schema": "splinter.items/1", "items": [{"id": i, "path": i} for i, _ in made],
+                                                  "rejected": [{"id": i, "reason": r} for i, r in rejected]}))
+    return items, name
+
+
+def final_tasks(items: Path, answers: Path):
+    """The final tasks of a describe fan-out and an agent product of requests, as the operator reads them."""
+    described = [(e["id"], json.loads((items / e["path"] / backward.ITEM).read_text()))
+                 for e in json.loads((items / "items.json").read_text())["items"]]
+    written = {e["id"]: json.loads((answers / e["path"] / "output.json").read_text())
+               for e in json.loads((answers / "items.json").read_text())["items"]}
+    return backward.final_tasks(described, written)
 
 
 def test_a_solved_reproduce_task_is_described_with_its_shortest_passing_solution(tmp_path):
@@ -167,8 +185,6 @@ def test_a_solved_reproduce_task_is_described_with_its_shortest_passing_solution
 
 
 def test_the_final_task_is_the_request_the_start_files_the_target_and_the_replayed_solution(tmp_path):
-    from materials.operators.vim_backward import final_tasks
-
     items, name = describe_items(tmp_path)
     answers = agent_product(tmp_path / "answers", {name: {"title": "Retire the broken lamp", "instruction": REQUEST}})
     ok, refused = final_tasks(items, answers)
@@ -188,8 +204,6 @@ def test_the_final_task_is_the_request_the_start_files_the_target_and_the_replay
     ("Tidy it.", "length"),
 ])
 def test_a_request_that_gives_away_the_answer_or_says_too_little_is_refused(tmp_path, instruction, reason):
-    from materials.operators.vim_backward import final_tasks
-
     items, name = describe_items(tmp_path)
     answers = agent_product(tmp_path / "answers", {name: {"title": "x", "instruction": instruction}})
     ok, refused = final_tasks(items, answers)
@@ -197,8 +211,6 @@ def test_a_request_that_gives_away_the_answer_or_says_too_little_is_refused(tmp_
 
 
 def test_a_described_solution_vim_no_longer_reproduces_is_dropped(tmp_path):
-    from materials.operators.vim_backward import final_tasks
-
     items, name = describe_items(tmp_path)
     item = json.loads((items / name / "describe.json").read_text())
     item["solution"] = [list(EDITS[0])]

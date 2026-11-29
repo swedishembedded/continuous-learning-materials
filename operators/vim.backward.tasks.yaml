@@ -7,35 +7,24 @@
 # refused. Every task is practice (train side, category manual-backward).
 schema: splinter.operator/v1
 name: vim.backward.tasks
-revision: 1
 summary: final vim tasks from the written requests and the replayed solutions
 inputs:
-  - name: items
-    kind: files
-    many: false
-    optional: false
-  - name: descriptions
-    kind: files
-    many: false
-    optional: false
+- name: items
+  kind: files
+- name: descriptions
+  kind: files
 output:
   name: tasks
   kind: files
-  many: false
-  optional: false
-parameters:
-  type: object
-  additionalProperties: false
-reproducibility: deterministic
 command:
-  - ./bin/run-operator
-  - vim_backward
-  - --mode
-  - tasks
+- ./bin/run-operator
+- vim_backward
+- --mode
+- tasks
 code:
-  - bin/run-operator
-  - materials
-  - environments/__init__.py
-  - environments/vim
-  - pyproject.toml
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/vim
+- pyproject.toml
 timeout_seconds: 1800

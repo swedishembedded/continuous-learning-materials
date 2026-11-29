@@ -6,35 +6,26 @@
 # request asks for.
 schema: splinter.operator/v1
 name: vim.manual.review
-revision: 1
 summary: the admitted vim tasks as items for a reviewer
 inputs:
-  - name: proposals
-    kind: files
-    many: true
-    optional: false
-  - name: earlier
-    kind: files
-    many: false
-    optional: true
+- name: proposals
+  kind: files
+  many: true
+- name: earlier
+  kind: files
+  optional: true
 output:
   name: review
   kind: files
-  many: false
-  optional: false
-parameters:
-  type: object
-  additionalProperties: false
-reproducibility: deterministic
 command:
-  - ./bin/run-operator
-  - vim_manual
-  - --mode
-  - review
+- ./bin/run-operator
+- vim_manual
+- --mode
+- review
 code:
-  - bin/run-operator
-  - materials
-  - environments/__init__.py
-  - environments/vim
-  - pyproject.toml
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/vim
+- pyproject.toml
 timeout_seconds: 1800

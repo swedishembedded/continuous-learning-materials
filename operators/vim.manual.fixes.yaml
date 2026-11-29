@@ -5,35 +5,25 @@
 # reviewer's finding and the files the reference leaves.
 schema: splinter.operator/v1
 name: vim.manual.fixes
-revision: 1
 summary: the vim tasks a reviewer rejected, with the reason each was
 inputs:
-  - name: proposals
-    kind: files
-    many: true
-    optional: false
-  - name: reviews
-    kind: files
-    many: false
-    optional: false
+- name: proposals
+  kind: files
+  many: true
+- name: reviews
+  kind: files
 output:
   name: fixes
   kind: files
-  many: false
-  optional: false
-parameters:
-  type: object
-  additionalProperties: false
-reproducibility: deterministic
 command:
-  - ./bin/run-operator
-  - vim_manual
-  - --mode
-  - fixes
+- ./bin/run-operator
+- vim_manual
+- --mode
+- fixes
 code:
-  - bin/run-operator
-  - materials
-  - environments/__init__.py
-  - environments/vim
-  - pyproject.toml
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/vim
+- pyproject.toml
 timeout_seconds: 1800
