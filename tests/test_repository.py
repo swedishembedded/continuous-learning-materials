@@ -125,7 +125,7 @@ def named_path(value) -> bool:
 
 
 def test_there_are_recipes_studies_and_operators_to_check() -> None:
-    assert len(RECIPES) == 5 and len(STUDIES) == 2 and len(OPERATORS) == 7
+    assert len(RECIPES) == 6 and len(STUDIES) == 2 and len(OPERATORS) == 8
 
 
 @pytest.mark.parametrize("recipe", RECIPES, ids=lambda p: p.relative_to(ROOT).as_posix())
@@ -176,12 +176,13 @@ def test_an_operator_is_made_of_files_that_are_in_the_repository_and_runs_a_modu
     program, module = document["command"][0], document["command"][1]
     assert program == "./bin/run-operator" and program.removeprefix("./") in document["code"]
     assert (ROOT / "materials" / "operators" / f"{module}.py").is_file()
-    assert {"materials", "environments/vim"} <= set(document["code"])
+    # An operator is made of the shared helpers and the environment it serves.
+    assert "materials" in document["code"] and any(c.startswith("environments/") for c in document["code"])
 
 
 def test_every_stage_that_uses_a_repository_operator_finds_it() -> None:
     names = {yaml.safe_load(o.read_text())["name"] for o in OPERATORS}
-    used = {stage["uses"] for r in RECIPES for stage in yaml.safe_load(r.read_text())["stages"] if stage["uses"].startswith("vim.")}
+    used = {stage["uses"] for r in RECIPES for stage in yaml.safe_load(r.read_text())["stages"] if stage["uses"].split(".")[0] in {"vim", "predict"}}
     assert used == names, (used ^ names)
 
 

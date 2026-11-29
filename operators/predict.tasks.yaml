@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Lua programs whose output the agent predicts, drawn by the environment's generator from a seed, each output derived by the
+# interpreter, written as task manifests (materials/operators/predict_tasks.py).
+schema: splinter.operator/v1
+name: predict.tasks
+summary: Lua output-prediction tasks drawn from a seed and checked by the interpreter's output
+inputs:
+- name: exclude
+  kind: files
+  many: true
+  optional: true
+output:
+  name: tasks
+  kind: files
+parameters:
+  type: object
+  properties:
+    seed:
+      type: integer
+    per_family:
+      type: integer
+      minimum: 1
+    families:
+      type: string
+      enum: [v1, v2, v2-new-only]
+    split:
+      type: string
+      enum: [train, eval]
+    limit:
+      type: integer
+      minimum: 1
+    interpreter:
+      type: string
+  required: [seed]
+  additionalProperties: false
+command:
+- ./bin/run-operator
+- predict_tasks
+code:
+- bin/run-operator
+- materials
+- environments/__init__.py
+- environments/predict
+- pyproject.toml

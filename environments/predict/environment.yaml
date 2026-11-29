@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Where an agent predicts a program's output: an image without Lua (the agent reads the program, it cannot run it), its own
+# shell to write the answer, the network limited to the model gateway.
+schema: splinter.environment/v1
+isolation: confined
+sandbox:
+  resources:
+    cpus: 1
+    memory_gb: 2
+    timeout: 5m
+network:
+  mode: model-gateway-only
+image:
+  dockerfile: Dockerfile
+  workspace: /workspace/repo

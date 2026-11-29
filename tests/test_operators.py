@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -91,3 +92,24 @@ def test_a_request_of_another_schema_is_refused(tmp_path: Path) -> None:
     done = subprocess.run([str(ROOT / "bin" / "run-operator"), "vim_manual", "--mode", "tasks", "--request", str(request)],
                           capture_output=True, text=True, check=False, env={"PATH": os.environ["PATH"], "PYTHONPATH": SDK or ""})
     assert done.returncode == 2 and REQUEST_SCHEMA in done.stderr
+
+
+@pytest.mark.skipif(shutil.which("lua5.1") is None, reason="needs a Lua 5.1 interpreter (lua5.1) to derive the outputs")
+def test_the_prediction_operator_writes_self_contained_tasks_and_excludes_what_it_is_told(tmp_path: Path) -> None:
+    first = tmp_path / "first"
+    first.mkdir()
+    done = run("predict.tasks", first, {}, {"seed": 1, "limit": 4})
+    assert done.returncode == 0, done.stdout + done.stderr
+    tasks = sorted((first / "out" / "train").glob("*.yaml"))
+    assert len(tasks) == 4
+    task = json.loads(tasks[0].read_text())
+    assert "program.lua" in task["initial"]["files"] and "expected" not in task
+    assert set(task["verify"]["command"]["files"]) == {"check.sh", "reference.txt"}
+    # The same draw with the first one's programs excluded holds none of them.
+    second = tmp_path / "second"
+    second.mkdir()
+    done = run("predict.tasks", second, {"exclude": [str(first / "out")]}, {"seed": 1, "limit": 4, "split": "eval"})
+    assert done.returncode == 0, done.stdout + done.stderr
+    programs = {json.loads(t.read_text())["initial"]["files"]["program.lua"] for t in tasks}
+    again = {json.loads(t.read_text())["initial"]["files"]["program.lua"] for t in (second / "out" / "eval").glob("*.yaml")}
+    assert again and not programs & again

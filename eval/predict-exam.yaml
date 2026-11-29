@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The prediction exam: four attempts of every task for the candidate and its baseline, decided by the paired sign test.
+schema: splinter.evalplan/v1
+environment: environments/predict/environment.yaml
+attempts: 4
+seed: 20261129
+decision:
+  alpha: 0.05

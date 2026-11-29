@@ -35,6 +35,7 @@ repository and revision; `splinter.recipe/v2`); the programs in `operators/` are
 | `presets/`, `eval/`, `environments/vim/environment.yaml` | the agent's settings, the evaluation plans (four attempts on the exams and on the held-out authored tasks), where an attempt runs | design |
 | `environments/vim/` | the Vim task environment: the tool the agent edits with, the image, task admission, the outcome-first pipeline ([README](environments/vim/README.md)) | design, environments |
 | `environments/predict/` | the Lua environment: the program generator, the exam, the check ([README](environments/predict/README.md)) | method, generating practice; examination |
+| `recipes/predict/learn.yaml`, `operators/predict.tasks.yaml`, `environments/predict/environment.yaml` | not a recipe of the paper: learning to predict Lua output on Splinter's standard workflows, the generator (`materials/operators/predict_tasks.py`) its only domain code: practice and an exam drawn from two seeds (no exam program a practice one), a curriculum of what the student can just learn, experience, an SFT arm. Checked under Splinter: the oracle passes every drawn task in its sandbox and an agent that does nothing fails every one | |
 | `materials/examination/` | the examiner: protocols, paired verdicts, group comparisons, overlap audit | method, the independent examination |
 | `materials/` | the small helpers they share: statistics, signatures, JSON, errors | |
 | `tests/`, `environments/*/tests/` | the tests (`make test`) | |
