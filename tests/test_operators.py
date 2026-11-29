@@ -13,25 +13,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-SDK = os.environ.get("SPLINTER_OPERATOR_SDK")
-pytestmark = pytest.mark.skipif(SDK is None, reason="needs the operator SDK: splinter operator-sdk on PATH, or SPLINTER_OPERATOR_SDK=DIR")
-REQUEST_SCHEMA = "splinter.operator-request/1"
+from tests.operator_run import NEEDS_SDK, REQUEST_SCHEMA, ROOT, SDK, run
 
-
-def run(operator: str, tmp_path: Path, inputs: dict, parameters: dict | None = None) -> subprocess.CompletedProcess:
-    """Run the operator ``operators/NAME.yaml`` as Splinter would: its ``command``, then ``--request`` with the request file."""
-    command = yaml.safe_load((ROOT / "operators" / f"{operator}.yaml").read_text())["command"]
-    out = tmp_path / "out"
-    out.mkdir(exist_ok=True)
-    request = tmp_path / "request.json"
-    request.write_text(json.dumps({"schema": REQUEST_SCHEMA, "operator": operator, "params": parameters or {}, "inputs": inputs,
-                                   "out": str(out), "repository": str(ROOT)}))
-    program = str(ROOT / command[0].removeprefix("./"))
-    return subprocess.run([program, *command[1:], "--request", str(request)], cwd=out, capture_output=True, text=True, check=False,
-                          env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "TMPDIR": str(tmp_path), "PYTHONPATH": SDK or ""})
+pytestmark = NEEDS_SDK
 
 
 def agent_product(root: Path, answers: dict[str, dict]) -> Path:
