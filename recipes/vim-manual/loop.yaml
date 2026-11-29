@@ -33,12 +33,10 @@ agents:
     args:
     - --config
     - presets/sven-no-thinking.yaml
-    - --temperature
-    - '0.7'
-    - --top-p
-    - '0.8'
-    - --top-k
-    - '20'
+    sampling:
+      temperature: 0.7
+      top_p: 0.8
+      top_k: 20
     files:
     - presets/sven-no-thinking.yaml
     system_prompt: prompts/narrate-before-each-call.md
