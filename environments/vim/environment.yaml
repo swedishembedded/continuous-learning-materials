@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
 #
-# Where an agent works a vim task: each task's own image (its environment/Dockerfile), the
-# network limited to the model gateway. The sandbox is the machine's to choose: docker or
+# Where an agent works a vim task: the image below, the network limited to the model gateway. The sandbox is the machine's to choose: docker or
 # user namespaces where the host has them, else proot under kernel confinement (writes and
 # the network confined); never plain proot, which could enforce neither.
 schema: splinter.environment/v1
@@ -14,3 +13,16 @@ sandbox:
     timeout: 10m
 network:
   mode: model-gateway-only
+# What a vim task runs in: Debian's Vim and Python (the Dockerfile), the vim MCP server, and the Sven configuration that
+# makes its tools Sven's only tools. Splinter copies each task's starting files to the workspace.
+image:
+  dockerfile: Dockerfile
+  context:
+    - vim_mcp.py
+    - sven.yaml
+  workspace: /workspace/repo
+tools:
+  - name: vim
+    command: python3
+    args:
+      - /opt/materials/vim/vim_mcp.py

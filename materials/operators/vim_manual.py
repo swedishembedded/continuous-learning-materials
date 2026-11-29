@@ -8,7 +8,7 @@
 
 The input is the product of an ``agent`` stage that read sections of the Vim manual: ``items.json`` and, per item,
 an ``output.json`` of the shape ``{"tasks": [{title, instruction, files, commands, ideas}]}``. The product is the
-dataset of Harbor tasks (``train/``), which ``tasks.pin`` pins. ``environments/vim/manual_tasks.py`` decides what is admitted:
+collection of task manifests (``train/NAME.yaml``), which ``tasks.pin`` pins. ``environments/vim/manual_tasks.py`` decides what is admitted:
 the expected files are what Vim leaves when the proposal's commands run, never what a model says they are.
 The optional ``earlier`` input is the product of an earlier generation of this stage: its tasks are not made again."""
 
@@ -23,7 +23,7 @@ from pathlib import Path
 # The environments are not an installed package: the operator runs from the repository, whose root holds them.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from environments.vim import harbor_task  # noqa: E402
+from environments.vim import manifests  # noqa: E402
 from environments.vim import manual_tasks as manual  # noqa: E402
 
 REQUEST_SCHEMA = "splinter.operator-request/1"
@@ -130,10 +130,10 @@ def write_refusals(out: Path, refusals: list[manual.Refusal]) -> int:
     return 0 if items else REJECTED
 
 
-def write_compiled(admitted: list[manual.Admitted], repository: Path, out: Path) -> None:
-    """The tasks as the dataset of Harbor tasks a ``tasks.pin`` stage pins, every one on the train side (a generated task is
+def write_compiled(admitted: list[manual.Admitted], out: Path) -> None:
+    """The tasks as the task manifests a ``tasks.pin`` stage pins, every one on the train side (a generated task is
     practice, never an exam)."""
-    harbor_task.write_tasks(admitted, out, repository / "environments" / "vim")
+    manifests.write_tasks(admitted, out)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     if request.get("schema") != REQUEST_SCHEMA:
         print(f"not a {REQUEST_SCHEMA} request", file=sys.stderr)
         return 2
-    out, repository = Path(request["out"]), Path(request["repository"])
+    out = Path(request["out"])
     known = earlier_fingerprints(Path(request["inputs"]["earlier"][0])) if request["inputs"].get("earlier") else set()
     before = set(known)
     found, malformed = [], []
@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     if not admitted:
         print(f"no task admitted from {len(found)} candidates; refused: {refused[:5]}")
         return REJECTED
-    write_compiled(admitted, repository, out)
+    write_compiled(admitted, out)
     report = {
         "schema": "materials.vim-manual-tasks/1",
         "candidates": len(found), "admitted": len(admitted), "malformed": len(malformed), "refused": len(refused),

@@ -4,15 +4,15 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from environments.vim import harbor_task, manual_tasks as manual  # noqa: E402
+from environments.vim import manifests, manual_tasks as manual  # noqa: E402
 
-VIM_ENVIRONMENT = Path(__file__).resolve().parents[1]
 
 REQUEST = "The inventory file lists items one per line. Remove the line for the broken lamp and put the items in alphabetical order."
 
@@ -85,17 +85,17 @@ def test_tiers_rise_with_the_distinct_commands_a_reference_needs():
 
 
 def test_writing_the_same_tasks_again_gives_the_same_bytes(tmp_path):
-    """A task is written as a standalone Harbor task that depends on nothing of where it was written, so a rerun is byte-identical."""
+    """A task is written as a manifest that depends on nothing of where it was written, so a rerun is byte-identical."""
     ok, _ = admitted()
-    trees = []
+    written = []
     for place in ("one", "two"):
-        harbor_task.write_tasks(ok, tmp_path / place, VIM_ENVIRONMENT)
-        root = tmp_path / place / "train" / ok[0].name
-        trees.append({p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()})
-    assert trees[0] == trees[1]
-    assert {"task.toml", "instruction.md", "solution/solve.sh", "tests/test.sh", "tests/expected/inv.txt", "tests/materials/verify.sh",
-            "tests/materials/grade.py", "environment/Dockerfile", "environment/vim_mcp.py", "environment/sven.yaml",
-            "environment/workspace/inv.txt"} <= set(trees[0])
+        manifests.write_tasks(ok, tmp_path / place)
+        written.append((tmp_path / place / "train" / f"{ok[0].name}.yaml").read_bytes())
+    assert written[0] == written[1]
+    task = json.loads(written[0])
+    assert task["schema"] == "splinter.task/v1" and task["environment"] == "environments/vim/environment.yaml"
+    assert set(task["initial"]["files"]) == set(task["expected"]["files"]) == {"inv.txt"}
+    assert task["solution"]["script"].startswith("#!/usr/bin/env bash") and task["family"] == "manual"
 
 
 def test_the_refusals_are_items_in_id_order_with_the_proposal_and_vims_reason(tmp_path):
@@ -210,10 +210,10 @@ def test_the_expected_files_keep_the_line_endings_vim_writes(tmp_path):
                            commands=["args app.conf", r"%s/\r$//e", "%s/debug=false/debug=true/"])
     assert not refused
     assert ok[0].expected == {"app.conf": "host=a\r\ndebug=true\r\n"}
-    (name,) = harbor_task.write_tasks(ok, tmp_path, VIM_ENVIRONMENT)
-    task = tmp_path / "train" / name
-    assert (task / "tests" / "expected" / "app.conf").read_bytes() == b"host=a\r\ndebug=true\r\n"
-    assert (task / "environment" / "workspace" / "app.conf").read_bytes() == b"host=a\r\ndebug=false\r\n"
+    (name,) = manifests.write_tasks(ok, tmp_path)
+    task = json.loads((tmp_path / "train" / f"{name}.yaml").read_text(encoding="utf-8"))
+    assert task["expected"]["files"]["app.conf"] == "host=a\r\ndebug=true\r\n"
+    assert task["initial"]["files"]["app.conf"] == "host=a\r\ndebug=false\r\n"
 
 
 def test_a_reference_is_run_in_the_locale_of_the_task_image():

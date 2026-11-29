@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
 #
-# The image of a vim task (environments/vim/harbor_task.py writes it into the task's environment/): Debian 13's Vim 9.1 and Python 3,
+# The image of a vim task (environments/vim/environment.yaml; Splinter adds each task's starting files): Debian 13's Vim 9.1 and Python 3,
 # installed from a fixed snapshot of the archive at pinned versions, the vim MCP server, the
-# Sven configuration that makes its tools Sven's only tools, and the task's starting files.
+# Sven configuration that makes its tools Sven's only tools.
 FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
 
 # The snapshot keeps the pinned versions installable; apt verifies the archive's signatures.
@@ -18,5 +18,3 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources \
 
 COPY vim_mcp.py /opt/materials/vim/vim_mcp.py
 COPY sven.yaml /etc/sven/config.yaml
-COPY workspace/ /workspace/repo/
-WORKDIR /workspace/repo

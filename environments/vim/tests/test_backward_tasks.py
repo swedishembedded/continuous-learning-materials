@@ -6,7 +6,6 @@ request a model writes last becomes the final task only when Vim replaying that 
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -15,9 +14,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from environments.vim import backward_tasks as backward  # noqa: E402
-from environments.vim import harbor_task  # noqa: E402
+from environments.vim import manifests  # noqa: E402
 
-VIM_ENVIRONMENT = Path(__file__).resolve().parents[1]
 
 FIXTURE = Path(__file__).parent / "fixtures" / "backward-trajectory.json"
 START = {"stock.csv": "name,qty\npear,3\nbroken lamp,1\napple,7\n", "notes.txt": "check stock\n"}
@@ -45,12 +43,21 @@ def files(root: Path) -> dict[str, str]:
     return {p.relative_to(root).as_posix(): p.read_text() for p in sorted(root.rglob("*")) if p.is_file()}
 
 
-def solve(task: Path, tmp_path: Path) -> dict[str, str]:
-    """The files the task's reference solution leaves in a copy of its workspace, run as the oracle runs it."""
-    work = tmp_path / "solve" / task.name
-    shutil.copytree(task / "environment" / "workspace", work)
-    subprocess.run(["bash", str(task / "solution" / "solve.sh")], env={"PATH": "/usr/bin:/bin", "MATERIALS_WORKSPACE": str(work),
-                                                                       "HOME": str(tmp_path), "TMPDIR": str(tmp_path)},
+def written(out: Path, name: str) -> dict:
+    """The manifest of the task ``name`` written under ``out``."""
+    return json.loads((out / "train" / f"{name}.yaml").read_text(encoding="utf-8"))
+
+
+def solve(task: dict, tmp_path: Path) -> dict[str, str]:
+    """The files the task's reference solution leaves in a copy of its start files, run as the oracle runs it."""
+    work = tmp_path / "solve"
+    for name, text in task["initial"]["files"].items():
+        (work / name).parent.mkdir(parents=True, exist_ok=True)
+        (work / name).write_text(text)
+    script = tmp_path / "solve.sh"
+    script.write_text(task["solution"]["script"])
+    subprocess.run(["bash", str(script)], env={"PATH": "/usr/bin:/bin", "MATERIALS_WORKSPACE": str(work),
+                                               "HOME": str(tmp_path), "TMPDIR": str(tmp_path)},
                    check=True, capture_output=True)
     return files(work)
 
@@ -60,12 +67,12 @@ def test_a_proposal_becomes_a_reproduce_task_that_shows_the_target_and_whose_ref
     assert not refused and len(ok) == 1
     a = ok[0]
     assert a.name.startswith("reproduce-") and a.expected == TARGET and a.candidate.files == START
-    (name,) = harbor_task.write_tasks(ok, tmp_path / "tasks", VIM_ENVIRONMENT)
-    task = tmp_path / "tasks" / "train" / name
-    instruction = (task / "instruction.md").read_text()
+    (name,) = manifests.write_tasks(ok, tmp_path / "tasks")
+    task = written(tmp_path / "tasks", name)
+    instruction = task["instruction"]
     assert "exactly" in instruction and "check stock\nlamp removed" in instruction and "apple,7\npear,3" in instruction
-    assert files(task / "environment" / "workspace") == START and files(task / "tests" / "expected") == TARGET
-    assert 'category = "manual-reproduce"' in (task / "task.toml").read_text()
+    assert task["initial"]["files"] == START and task["expected"]["files"] == TARGET
+    assert task["metadata"]["category"] == "manual-reproduce"
     assert solve(task, tmp_path) == TARGET, "the reference of a reproduce task must give the target"
 
 
@@ -166,13 +173,12 @@ def test_the_final_task_is_the_request_the_start_files_the_target_and_the_replay
     answers = agent_product(tmp_path / "answers", {name: {"title": "Retire the broken lamp", "instruction": REQUEST}})
     ok, refused = final_tasks(items, answers)
     assert not refused and len(ok) == 1
-    (task_name,) = harbor_task.write_tasks(ok, tmp_path / "tasks", VIM_ENVIRONMENT)
-    task = tmp_path / "tasks" / "train" / task_name
+    (task_name,) = manifests.write_tasks(ok, tmp_path / "tasks")
+    task = written(tmp_path / "tasks", task_name)
     assert task_name.startswith("backward-")
-    assert (task / "instruction.md").read_text().startswith(REQUEST + "\n\n## Starting point")
-    assert files(task / "environment" / "workspace") == START and files(task / "tests" / "expected") == TARGET
-    toml = (task / "task.toml").read_text()
-    assert 'category = "manual-backward"' in toml and '"section-1' in toml
+    assert task["instruction"].startswith(REQUEST + "\n\n## Starting point")
+    assert task["initial"]["files"] == START and task["expected"]["files"] == TARGET
+    assert task["metadata"]["category"] == "manual-backward" and task["metadata"]["source"].startswith("section-1")
     assert solve(task, tmp_path) == TARGET, "the reference is the passing attempt's calls, replayed in order"
 
 

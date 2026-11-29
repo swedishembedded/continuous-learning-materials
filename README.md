@@ -150,10 +150,10 @@ The code is the code of the runs with these changes, each for the repository to 
   published datasets, which keep the earlier ones. A task this repository writes is therefore not byte-identical to a published
   one, and a recipe's stage hashes differ from the runs'.
 - Task writing. The earlier tool laid each admitted task out in its own collection format, built a git snapshot of its
-  starting files and compiled that into a Harbor task. `environments/vim/harbor_task.py` writes the Harbor task directly
-  (the same files, the same instruction, reference and expected bytes; the snapshot, the dataset card and the compile
-  record are not written). Only the in-place verifier path survives: `tests/test.sh` compares the workspace the agent
-  worked in.
+  starting files and compiled that into a Harbor task. `environments/vim/manifests.py` writes a Splinter task manifest
+  (the same instruction, starting files, reference and expected bytes), which Splinter compiles into the Harbor task;
+  its verifier compares the workspace the agent worked in with the expected files, as the earlier `tests/test.sh` did,
+  and writes the reward alone (not the earlier grading library's report).
 - The exam courses. The recipes compiled the course's source tasks into the exams in a stage; they now pin the published
   compiled tasks (`collections/course.yaml`, above), which are the same tasks. The retention forks therefore evaluate on the
   public practice exercises of the course, not on the 228 practice tasks of the runs (the 60 composite tasks are not

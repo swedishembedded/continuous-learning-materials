@@ -20,7 +20,7 @@ admitted only when
 * its request does not contain one of its own commands (the answer is not the question), and
 * it is new: no earlier admitted task has the same commands or the same start files and request.
 
-Every admitted task is written as a standalone Harbor task (``environments/vim/harbor_task.py``) and carries its tier: the number of
+Every admitted task is written as a Splinter task manifest (``environments/vim/manifests.py``) and carries its tier: the number of
 distinct edit commands the reference needs, which is how a campaign makes the next generation harder.
 """
 

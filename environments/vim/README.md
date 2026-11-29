@@ -13,10 +13,9 @@ by sending an email to info@swedishembedded.com.
 |---|---|
 | `vim_mcp.py` | the vim tools: an MCP stdio server (stdlib only). `vim` takes `commands`, a list of Ex command lines, runs them one per line, then `qall!`, as `vim -Nu NONE -i NONE -n -es -Z -S <script>` in its working directory, and replies with the exit status, what the commands printed, Vim's messages and a diff of what the call changed. Restricted mode refuses shell commands. At its start the server keeps the working directory's files (the task's original, in memory, with the change report's bounds): `diff` (optional `files`) answers with a unified diff of the working directory against it, or "no change from the original"; `reset` (optional `files`, empty for all) restores those files to the original bytes, removes files created since and replies with the reset's diff. They are the agent's version control: a failed command still keeps what earlier commands of its call wrote, and without them a slip could be neither seen against the original nor undone. Paths leaving the working directory and unknown keys are refused |
 | `sven.yaml` | the agent's configuration in the image (`/etc/sven/config.yaml`): `tools.only` keeps the server's three tools (`vim-vim`, `vim-diff`, `vim-reset`) as the session's only tools |
-| `Dockerfile` | the task image: Debian 13's Vim 9.1 and Python 3 at pinned versions from a fixed archive snapshot, the tool, the agent configuration and the task's starting files at `/workspace/repo` |
-| `environment.toml` | what `harbor_task.py` adds to every task: the image's files and the MCP server declaration |
-| `environment.yaml` | where an agent works a task for Splinter: each task's own image, the network limited to the model gateway |
-| `harbor_task.py` | writes an admitted task as a standalone Harbor task (below) |
+| `Dockerfile` | the task image: Debian 13's Vim 9.1 and Python 3 at pinned versions from a fixed archive snapshot, the tool and the agent configuration (Splinter adds each task's starting files at `/workspace/repo`) |
+| `environment.yaml` | where an agent works a task for Splinter: the image (the Dockerfile and the files it copies), the vim tool as an MCP server, the network limited to the model gateway |
+| `manifests.py` | writes an admitted task as a Splinter task manifest (below) |
 | `manual_tasks.py` | practice tasks a model authors from the Vim user manual (request, start files, commands): Vim runs the commands to compute the expected files; the `vim.manual.*` operators (`materials/operators/vim_manual.py`) |
 | `manual_headings.py` | turns the Vim user manual's text into Markdown with a heading for each chapter and section, so that `source.ingest` splits it into sections |
 | `backward_tasks.py` | practice tasks made outcome first (below); the `vim.backward.*` operators (`materials/operators/vim_backward.py`) |
@@ -25,25 +24,20 @@ by sending an email to info@swedishembedded.com.
 The tasks run on this image. The oracle and nop attempt stages of a Splinter recipe admit them: each reference earns full
 credit and doing nothing does not. Every grade is the files the agent left, compared byte for byte with `tests/expected/`.
 
-## Task layout
+## Task manifests
 
-`harbor_task.py` writes `train/<name>/` (a generated task is practice, never an exam):
-
-```text
-environment/    Dockerfile, vim_mcp.py, sven.yaml and workspace/ (the starting files)
-instruction.md  the request and the starting files
-solution/       solve.sh, the reference answer
-tests/          test.sh (the hidden verifier), expected/ (the expected files), materials/ (verify.sh and grade.py, its library)
-task.toml       metadata (family, category, difficulty), limits and the vim tool's MCP server declaration
-```
-
-`tests/test.sh` runs `diff -rq --no-dereference --exclude=.git tests/expected .` in the workspace; the reward is 1
-exactly when that finds no difference. It must be started by its absolute path, as Harbor does: it reads
-`tests/expected` and `tests/materials` relative to the script's own path.
+`manifests.py` writes `train/<name>.yaml` (a generated task is practice, never an exam), a Splinter task manifest
+(`splinter.task/v1`) written as JSON so every byte of a file is kept: the request with the starting files shown, the
+starting files, the files Vim left (the expected result), the reference answer (`solve.sh`, the tool's calls replayed in
+a headless Vim) and the metadata (family, category, difficulty, the ideas and the manual section it came from), in the
+environment `environments/vim/environment.yaml`. Splinter compiles each into the Harbor task a worker runs: the image
+with the tool and the starting files, and the files verifier, whose reward is 1 exactly when the workspace holds the
+expected files byte for byte, no more and no fewer.
 
 The published datasets (`swedishembedded/vim-headless-mastery`, `swedishembedded/vim-headless-mastery-manual`) were
-written by an earlier tool with the same layout, under `tests/` and `task.toml` names that differ from these (the
-grading library and the metadata keys carry another prefix there); Splinter reads the task family from either spelling.
+written by an earlier tool as Harbor task directories, under `tests/` and `task.toml` names that differ from the ones
+Splinter writes (a grading library and metadata keys of another prefix); Splinter reads the task family from either
+spelling and pins either form.
 
 ## Outcome-first practice tasks
 

@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     if request.get("schema") != REQUEST_SCHEMA:
         print(f"not a {REQUEST_SCHEMA} request", file=sys.stderr)
         return 2
-    out, repository, inputs = Path(request["out"]), Path(request["repository"]), request["inputs"]
+    out, inputs = Path(request["out"]), request["inputs"]
     if args.mode == "tasks":
         admitted, refused = final_tasks(Path(inputs["items"][0]), Path(inputs["descriptions"][0]))
         report = {"mode": "tasks", "admitted": len(admitted), "refused": len(refused)}
@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     if not admitted:
         print(f"no task admitted; refused: {[(r.title, r.reason) for r in refused[:5]]}")
         return REJECTED
-    write_compiled(admitted, repository, out)
+    write_compiled(admitted, out)
     _report(out, f"backward-{args.mode}.json", report, refused)
     return 0
 

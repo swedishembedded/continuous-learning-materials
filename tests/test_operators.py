@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -53,18 +52,18 @@ PROPOSAL = {"tasks": [
 ]}
 
 
-def test_the_tasks_operator_writes_the_admitted_tasks_as_harbor_tasks_and_a_report(tmp_path: Path) -> None:
+def test_the_tasks_operator_writes_the_admitted_tasks_as_task_manifests_and_a_report(tmp_path: Path) -> None:
     proposals = agent_product(tmp_path / "proposals", {"s1": PROPOSAL})
     done = run("vim.manual.tasks", tmp_path, {"proposals": [str(proposals)]})
     assert done.returncode == 0, done.stdout + done.stderr
-    names = sorted(p.name for p in (tmp_path / "out" / "train").iterdir())
+    names = sorted(p.stem for p in (tmp_path / "out" / "train").glob("*.yaml"))
     assert len(names) == 2 and all(n.startswith("manual-") for n in names)
     report = json.loads((tmp_path / "out" / "manual-tasks.json").read_text())
     assert (report["candidates"], report["admitted"], report["refused"]) == (3, 2, 1)
     assert report["refusals"][0]["reason"] == "the reference changes nothing"
-    task = tmp_path / "out" / "train" / names[0]
-    assert tomllib.loads((task / "task.toml").read_text())["metadata"]["family"] == "manual"
-    assert (task / "tests" / "test.sh").stat().st_mode & 0o111
+    task = json.loads((tmp_path / "out" / "train" / f"{names[0]}.yaml").read_text())
+    assert task["schema"] == "splinter.task/v1" and task["family"] == "manual"
+    assert (ROOT / task["environment"]).is_file()
 
 
 def test_the_refusals_review_and_fixes_operators_make_the_items_of_a_fan_out(tmp_path: Path) -> None:
