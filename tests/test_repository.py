@@ -106,7 +106,7 @@ STUDIES = sorted((ROOT / "studies").glob("*.yaml"))
 OPERATORS = sorted((ROOT / "operators").glob("*.yaml"))
 # Inputs a run reads from outside the repository (README, "Where the inputs come from"): not in it, by design.
 EXTERNAL_INPUTS = {"data/vim-manual"}
-PATH_KEYS = ("instruction", "output_schema", "environment", "system_prompt", "plan", "exam_plan", "unseen_plan", "recipe", "authoring")
+PATH_KEYS = ("instruction", "output_schema", "environment", "system_prompt", "plan", "exam_plan", "unseen_plan", "recipe", "authoring", "propose")
 
 
 def walk(node):
@@ -125,7 +125,7 @@ def named_path(value) -> bool:
 
 
 def test_there_are_recipes_studies_and_operators_to_check() -> None:
-    assert len(RECIPES) == 7 and len(STUDIES) == 2 and len(OPERATORS) == 7
+    assert len(RECIPES) == 5 and len(STUDIES) == 2 and len(OPERATORS) == 7
 
 
 @pytest.mark.parametrize("recipe", RECIPES, ids=lambda p: p.relative_to(ROOT).as_posix())

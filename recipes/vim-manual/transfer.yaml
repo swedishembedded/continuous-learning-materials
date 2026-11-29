@@ -76,10 +76,14 @@ agents:
       completion_tokens: 16384
       turns: 60
 stages:
+- id: sections
+  uses: source.ingest
+  inputs:
+    documents: $inputs.manual
 - id: material
   uses: recipe
   inputs:
-    manual: $inputs.manual
+    sections: $stages.sections.sections
   with:
     recipe: $params.authoring
 - id: experience

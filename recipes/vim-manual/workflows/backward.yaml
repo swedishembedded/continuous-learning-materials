@@ -16,26 +16,33 @@ schema: splinter.recipe/v2
 name: vim-manual-backward
 summary: verified Vim tasks authored outcome first from the manual, the request written last
 inputs:
-  manual:
+  sections:
     kind: files
-    description: 'the Vim manual as Markdown, a ## heading per section'
+    description: the sections of the Vim manual (source.ingest)
+params:
+  propose:
+    type: string
+    default: prompts/vim-manual/propose-outcome.md
+    description: the author's instruction for proposing outcomes
+  reproduce_seed:
+    type: integer
+    default: 31
+  reproduce_concurrency:
+    type: integer
+    default: 384
 models:
   author: ~
 agents:
   teacher: ~
 stages:
-- id: sections
-  uses: source.ingest
-  inputs:
-    documents: $inputs.manual
 - id: proposed
   uses: agent
-  foreach: $stages.sections.sections
+  foreach: $inputs.sections
   concurrency: 240
   inputs:
     input: $item
   with:
-    instruction: prompts/vim-manual/propose-outcome.md
+    instruction: $params.propose
     output_schema: schemas/vim-manual-outcomes.json
     model: author
     max_output_tokens: 16000
@@ -60,8 +67,8 @@ stages:
     model: author
     environment: environments/vim/environment.yaml
     attempts: 4
-    concurrency: 384
-    seed: 31
+    concurrency: $params.reproduce_concurrency
+    seed: $params.reproduce_seed
 - id: describe-items
   uses: vim.backward.describe
   inputs:

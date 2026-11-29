@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Swedish Embedded AB implements solutions for continuous learning of local models from verified experience for its
+# clients. If your team needs expertise in reproducible model-improvement experiments then you can procure our
+# services by sending an email to info@swedishembedded.com.
+#
+# The outcome-first Vim loop, generations 1 to 3, in one run. No exam result selects anything: releases are promoted on
+# held-out authored tasks. Every SFT dataset supervises productive actions only (a failed action stays as context).
+# Generation 1 is arm G's material with its own release. From generation 2 (Splinter's std:learning.generation@1): new
+# tasks are authored outcome first under the generation's own proposal prompt, the new dataset is the teacher's attempts
+# (teacher-only validation), the champion's attempts are replay at one per task drawn at random, the LoRA continues the
+# champion at lr 1e-4 with every earlier dataset as replay at half the draws, and a release needs target and retention:
+# no regression on the held-out tasks of every earlier generation. Each generation's champion is the release above it
+# in this run (champion:.#STAGE).
+schema: splinter.recipe/v2
+name: vim-manual-loop
+inputs:
+  manual:
+    kind: files
+    path: data/vim-manual
+  course:
+    kind: files
+    path: collections/course.yaml
+models:
+  author: brain:Qwen/Qwen3.8-27B-FP8
+  student: brain:Qwen/Qwen3-4B
+  champion-g2: champion:.#release
+  champion-g3: champion:.#release-g2
+agents:
+  student:
+    agent: sven
+    args:
+    - --config
+    - presets/sven-no-thinking.yaml
+    - --temperature
+    - '0.7'
+    - --top-p
+    - '0.8'
+    - --top-k
+    - '20'
+    files:
+    - presets/sven-no-thinking.yaml
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+  teacher:
+    agent: sven
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+stages:
+- id: sections
+  uses: source.ingest
+  inputs:
+    documents: $inputs.manual
+- id: exams
+  uses: tasks.pin
+  inputs:
+    collection: $inputs.course
+  with:
+    split: eval
+- id: material
+  uses: recipe
+  inputs:
+    sections: $stages.sections.sections
+  with:
+    recipe: recipes/vim-manual/workflows/backward.yaml
+- id: experience
+  uses: recipe
+  inputs:
+    collection: $stages.material.tasks
+  with:
+    recipe: std:experience.student-teacher@1
+    models:
+      teacher: author
+    params:
+      environment: environments/vim/environment.yaml
+      oracle_seed: 1
+      student_attempts: 8
+      student_seed: 21
+      student_concurrency: 512
+      teacher_attempts: 4
+      teacher_seed: 22
+      teacher_concurrency: 384
+- id: arm
+  uses: recipe
+  inputs:
+    collection: $stages.material.tasks
+    attempts:
+    - $stages.experience.student
+    - $stages.experience.teacher
+    exams: $stages.exams.tasks
+  with:
+    recipe: std:learning.sft@1
+    params:
+      holdout_seed: 41
+      max_block: 16384
+      dataset_seed: 4
+      supervise: productive
+      training:
+        rank: 16
+        alpha: 32
+        grad_accum: 4
+        learning_rate: 0.0002
+        weight_decay: 0
+        max_block: 16384
+        base_precision: bf16
+        eval_every: 40
+        patience: 4
+        epochs: 1.9
+      train_seed: 3
+      exam_plan: eval/vim-exam-transfer.yaml
+      unseen_plan: eval/vim-unseen-transfer.yaml
+- id: release
+  uses: promotion
+  inputs:
+    evaluations:
+    - $stages.arm.unseen
+  with:
+    promote: true
+    requires:
+    - target
+    max_unpaired_share: 0.02
+- id: g2
+  uses: recipe
+  inputs:
+    sections: $stages.sections.sections
+    exams: $stages.exams.tasks
+    replay:
+    - $stages.arm.dataset
+  with:
+    recipe: std:learning.generation@1
+    models:
+      champion: champion-g2
+      teacher: author
+    params:
+      authoring: recipes/vim-manual/workflows/backward.yaml
+      authoring_params:
+        propose: prompts/vim-manual/propose-outcome-g2.md
+        reproduce_seed: 51
+        reproduce_concurrency: 256
+      environment: environments/vim/environment.yaml
+      oracle_seed: 1
+      champion_attempts: 4
+      champion_seed: 41
+      champion_concurrency: 256
+      teacher_attempts: 4
+      teacher_seed: 42
+      teacher_concurrency: 256
+      holdout_seed: 41
+      max_block: 16384
+      supervise: productive
+      dataset_seed: 4
+      training:
+        rank: 16
+        alpha: 32
+        grad_accum: 4
+        learning_rate: 0.0001
+        weight_decay: 0
+        max_block: 16384
+        base_precision: bf16
+        eval_every: 40
+        patience: 8
+        epochs: 1.9
+      train_seed: 1
+      exam_plan: eval/vim-exam-transfer.yaml
+      unseen_plan: eval/vim-unseen-transfer.yaml
+- id: forget-g2
+  uses: evaluation
+  inputs:
+    candidate: $stages.g2.model
+    tasks: $stages.arm.held_out
+  with:
+    profile: student
+    plan: eval/vim-unseen-transfer.yaml
+    baseline: champion-g2
+    comparisons: 1
+    purpose: retention
+- id: release-g2
+  uses: promotion
+  inputs:
+    evaluations:
+    - $stages.g2.unseen
+    - $stages.forget-g2.evaluation
+  with:
+    promote: true
+    requires:
+    - target
+    - retention
+    max_unpaired_share: 0.02
+- id: g3
+  uses: recipe
+  inputs:
+    sections: $stages.sections.sections
+    exams: $stages.exams.tasks
+    replay:
+    - $stages.arm.dataset
+    - $stages.g2.dataset
+  with:
+    recipe: std:learning.generation@1
+    models:
+      champion: champion-g3
+      teacher: author
+    params:
+      authoring: recipes/vim-manual/workflows/backward.yaml
+      authoring_params:
+        propose: prompts/vim-manual/propose-outcome-g3.md
+        reproduce_seed: 61
+        reproduce_concurrency: 256
+      environment: environments/vim/environment.yaml
+      oracle_seed: 1
+      champion_attempts: 4
+      champion_seed: 51
+      champion_concurrency: 256
+      teacher_attempts: 4
+      teacher_seed: 52
+      teacher_concurrency: 256
+      holdout_seed: 41
+      max_block: 16384
+      supervise: productive
+      dataset_seed: 4
+      training:
+        rank: 16
+        alpha: 32
+        grad_accum: 4
+        learning_rate: 0.0001
+        weight_decay: 0
+        max_block: 16384
+        base_precision: bf16
+        eval_every: 40
+        patience: 8
+        epochs: 1.9
+      train_seed: 1
+      exam_plan: eval/vim-exam-transfer.yaml
+      unseen_plan: eval/vim-unseen-transfer.yaml
+- id: forget-g3
+  uses: evaluation
+  inputs:
+    candidate: $stages.g3.model
+    tasks: $stages.g2.held_out
+  with:
+    profile: student
+    plan: eval/vim-unseen-transfer.yaml
+    baseline: champion-g3
+    comparisons: 1
+    purpose: retention
+- id: forget-g1-g3
+  uses: evaluation
+  inputs:
+    candidate: $stages.g3.model
+    tasks: $stages.arm.held_out
+  with:
+    profile: student
+    plan: eval/vim-unseen-transfer.yaml
+    baseline: champion-g3
+    comparisons: 1
+    purpose: retention
+- id: release-g3
+  uses: promotion
+  inputs:
+    evaluations:
+    - $stages.g3.unseen
+    - $stages.forget-g3.evaluation
+    - $stages.forget-g1-g3.evaluation
+  with:
+    promote: true
+    requires:
+    - target
+    - retention
+    max_unpaired_share: 0.02
+outputs:
+  release: $stages.release-g3.release
+  exam: $stages.g3.exam
+  forget: $stages.forget-g3.evaluation

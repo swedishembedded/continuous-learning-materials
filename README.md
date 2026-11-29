@@ -29,7 +29,7 @@ repository and revision; `splinter.recipe/v2`); the programs in `operators/` are
 | `recipes/vim-manual/workflows/forward.yaml` | forward authoring: tasks authored section by section from the Vim manual, repaired, reviewed and admitted by Vim | method, authoring from a manual |
 | `recipes/vim-manual/workflows/backward.yaml` | outcome-first authoring: outcome proposed, proven reachable by search, request written last | method, outcome-first authoring |
 | `studies/calibration.yaml`, `recipes/vim-manual/calibration.yaml` | calibration: the base model and the teacher on the 100 exams | results: RQ2 |
-| `recipes/vim-manual/loop/` | generations 1 to 3 of the outcome-first loop | results: RQ4 |
+| `recipes/vim-manual/loop.yaml` | generations 1 to 3 of the outcome-first loop in one run: generation 1 with its release, then generations 2 and 3 (Splinter's `std:learning.generation@1`), each with its retention measurements and its release | results: RQ4 |
 | `operators/`, `materials/operators/`, `bin/run-operator` | the seven Vim operators (`vim.manual.{tasks,refusals,review,fixes}`, `vim.backward.{reproduce,describe,tasks}`) and the program that runs them | method |
 | `prompts/`, `schemas/` | the author's, repairer's, reviewer's and request writer's prompts and the output schemas the agent stages check | method |
 | `presets/`, `eval/`, `environments/vim/environment.yaml` | the agent's settings, the evaluation plans (four attempts on the exams and on the held-out authored tasks), where an attempt runs | design |
@@ -82,12 +82,13 @@ The machine side is the model servers: `connections.yaml` names one OpenAI-compa
 variables of `scripts/run.sh` point it at yours and at the store a training job writes its adapter to. The versions
 the paper used (Splinter, sven, brain) are in its artefacts appendix.
 
-Every study passes `splinter study plan`, and every loop generation `splinter validate`, once its inputs are in place (the
-manual, the course tasks and, for the second and third loop generations, the earlier generation's finished run). A study's
+Every study passes `splinter study plan`, and the loop `splinter validate`, once its inputs are in place (the manual and the
+course tasks). A study's
 cells run in its order, each a fork of the cells before it: the first cell of each authoring method authors the material and
 collects the attempts on it, and every later arm of that method reuses them unchanged, so each arm trains on the same tasks
-and trajectories. The loop's generations run in order, each naming the earlier generation's run directory (`runs/loop-g1`,
-`runs/loop-g2`) as its champion.
+and trajectories. The loop is one run (`make run RUN=loop FILE=recipes/vim-manual/loop.yaml`): each generation's
+champion is the release stage above it (`champion:.#release`, `champion:.#release-g2`), so a generation starts once the
+one before it has been decided.
 
 ## The Vim environment
 
@@ -159,10 +160,11 @@ The code is the code of the runs with these changes, each for the repository to 
   published).
 - The preset `presets/sven-no-thinking.yaml` is the later file, which also caps the agent's tool rounds at the registered 60;
   the paper's appendix writes the earlier one without that line (the recipes' turn budget is 60 in both).
-- The recipes' `champion:` models name the earlier generation's run directory under `runs/`.
+- The loop's three generations, three recipes each holding the ones before, are one recipe: each generation's champion
+  is the release stage above it in the same run (`champion:.#STAGE`) where the runs named the earlier generation's run.
 - The transfer experiment and the calibration are written as studies (`studies/`) over one recipe each, built on Splinter's
   standard workflows, where the runs had one generated recipe per arm and seed and a fork of each for retention. Every
-  cell compiles to the stages, parameters and bindings of the recipe it replaces (`splinter study plan --expanded`), under
+  cell, and the loop, compiles to the stages, parameters and bindings of the recipe it replaces (`--expanded`), under
   other stage keys (`material.proposed` for `proposed`), so a stage's hash differs from the runs' for that reason too. They
   need a Splinter build that reads studies (`splinter.study/v1`).
 

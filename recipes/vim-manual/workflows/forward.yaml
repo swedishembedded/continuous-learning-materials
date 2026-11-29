@@ -14,19 +14,15 @@ schema: splinter.recipe/v2
 name: vim-manual-forward
 summary: verified Vim tasks authored forward from the manual, section by section
 inputs:
-  manual:
+  sections:
     kind: files
-    description: 'the Vim manual as Markdown, a ## heading per section'
+    description: the sections of the Vim manual (source.ingest)
 models:
   author: ~
 stages:
-- id: sections
-  uses: source.ingest
-  inputs:
-    documents: $inputs.manual
 - id: proposed
   uses: agent
-  foreach: $stages.sections.sections
+  foreach: $inputs.sections
   concurrency: 240
   inputs:
     input: $item
@@ -38,7 +34,7 @@ stages:
     deadline_seconds: 900
 - id: proposed-b
   uses: agent
-  foreach: $stages.sections.sections
+  foreach: $inputs.sections
   concurrency: 240
   inputs:
     input: $item
@@ -50,7 +46,7 @@ stages:
     deadline_seconds: 900
 - id: proposed-c
   uses: agent
-  foreach: $stages.sections.sections
+  foreach: $inputs.sections
   concurrency: 240
   inputs:
     input: $item

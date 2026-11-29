@@ -8,7 +8,7 @@
 #   scripts/run.sh NAME FILE [CELL...]
 #
 # NAME      the run's name: its directory is runs/NAME (state in runs/.state/NAME); a study's cells are runs/NAME/CELL
-# FILE      a study (studies/transfer.yaml) or a recipe (recipes/vim-manual/loop/vim-manual-loop-g1.yaml)
+# FILE      a study (studies/transfer.yaml) or a recipe (recipes/vim-manual/loop.yaml)
 # CELL      a study's cells to run (default: every cell, in the study's order)
 #
 # The servers are the ones the paper's appendix starts; point the script at yours with these variables (the defaults are a
