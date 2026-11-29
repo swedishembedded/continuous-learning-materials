@@ -27,9 +27,6 @@ params:
   reproduce_seed:
     type: integer
     default: 31
-  reproduce_concurrency:
-    type: integer
-    default: 384
 models:
   author: ~
 agents:
@@ -38,7 +35,6 @@ stages:
 - id: proposed
   uses: agent
   foreach: $inputs.sections
-  concurrency: 240
   inputs:
     input: $item
   with:
@@ -67,7 +63,6 @@ stages:
     model: author
     environment: environments/vim/environment.yaml
     attempts: 4
-    concurrency: $params.reproduce_concurrency
     seed: $params.reproduce_seed
 - id: describe-items
   uses: vim.backward.describe
@@ -79,7 +74,6 @@ stages:
 - id: described
   uses: agent
   foreach: $stages.describe-items.items
-  concurrency: 240
   inputs:
     input: $item
   with:

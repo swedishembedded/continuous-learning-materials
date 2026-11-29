@@ -99,10 +99,8 @@ stages:
       oracle_seed: 1
       student_attempts: 8
       student_seed: 21
-      student_concurrency: 512
       teacher_attempts: 4
       teacher_seed: 22
-      teacher_concurrency: 384
 - id: exams
   uses: tasks.pin
   inputs:

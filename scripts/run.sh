@@ -20,6 +20,8 @@
 #   BRAIN_ARTIFACTS     the store trained models are written to (default: brain-store/artifacts)
 #   BRAIN_ADAPTERS      the directory the servers load adapters from (default: brain-store/adapters)
 #   RUNS                where runs go (default: runs)
+#   AGENT_CONCURRENCY   model calls an authoring stage makes at once (default: 240)
+#   ATTEMPT_CONCURRENCY attempts an attempt stage runs at once (default: 384)
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
@@ -35,10 +37,12 @@ train_url=${BRAIN_TRAIN_URL:-$chat_url}
 artifacts=${BRAIN_ARTIFACTS:-brain-store/artifacts}
 adapters=${BRAIN_ADAPTERS:-brain-store/adapters}
 
-# The connection the recipes call `brain`, for this machine.
+# This machine: the connection the recipes call `brain`, and how many authoring calls and attempts run at once (the
+# paper's servers took 240 and 384; scheduling, which no product depends on).
 machine=$(mktemp)
 trap 'rm -f "$machine"' EXIT
 printf 'connections:\n  brain: { protocol: openai, url: "%s", token: "env:SPLINTER_BRAIN_KEY" }\n' "$chat_url" > "$machine"
+printf 'execution:\n  concurrency: { agent: %s, attempt.collect: %s }\n' "${AGENT_CONCURRENCY:-240}" "${ATTEMPT_CONCURRENCY:-384}" >> "$machine"
 
 if grep -q '^schema: splinter.study/v1' "$file"; then
     verb=(study run "$file")

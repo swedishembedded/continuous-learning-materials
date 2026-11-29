@@ -68,7 +68,6 @@ stages:
     model: $params.model
     environment: environments/vim/environment.yaml
     attempts: $params.attempts
-    concurrency: 256
     seed: $params.seed
 outputs:
   attempts: $stages.attempts.attempts

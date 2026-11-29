@@ -23,7 +23,6 @@ stages:
 - id: proposed
   uses: agent
   foreach: $inputs.sections
-  concurrency: 240
   inputs:
     input: $item
   with:
@@ -35,7 +34,6 @@ stages:
 - id: proposed-b
   uses: agent
   foreach: $inputs.sections
-  concurrency: 240
   inputs:
     input: $item
   with:
@@ -47,7 +45,6 @@ stages:
 - id: proposed-c
   uses: agent
   foreach: $inputs.sections
-  concurrency: 240
   inputs:
     input: $item
   with:
@@ -66,7 +63,6 @@ stages:
 - id: repaired
   uses: agent
   foreach: $stages.refused.refused
-  concurrency: 240
   inputs:
     input: $item
   with:
@@ -86,7 +82,6 @@ stages:
 - id: reviewed
   uses: agent
   foreach: $stages.to-review.review
-  concurrency: 240
   inputs:
     input: $item
   with:
@@ -107,7 +102,6 @@ stages:
 - id: fixed
   uses: agent
   foreach: $stages.fixes.fixes
-  concurrency: 240
   inputs:
     input: $item
   with:
@@ -124,7 +118,6 @@ stages:
 - id: reviewed-fixed
   uses: agent
   foreach: $stages.to-review-fixed.review
-  concurrency: 240
   inputs:
     input: $item
   with:
