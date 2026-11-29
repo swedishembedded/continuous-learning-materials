@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Sven configuration layered over the worker's own (`sven --config FILE`). Whether the model reasons (`thinking`) and the
+# turn budget the agent keeps to (`budget.turns`) are stated in the recipes' profiles; Splinter writes them into this file's
+# copy. What is left has no profile setting:
+# Brain honours temperature, top-p and top-k; whether a server's model listing says so depends on which models it has
+# loaded when a run starts, and a listing that does not would make the agent refuse the request. Send them.
+model:
+  sampling_best_effort: true

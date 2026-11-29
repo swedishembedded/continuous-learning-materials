@@ -177,8 +177,11 @@ The code is the code of the runs with these changes, each for the repository to 
   compiled tasks (`collections/course.yaml`, above), which are the same tasks. The retention forks therefore evaluate on the
   public practice exercises of the course, not on the 228 practice tasks of the runs (the 60 composite tasks are not
   published).
-- The preset `presets/sven-no-thinking.yaml` is the later file, which also caps the agent's tool rounds at the registered 60;
-  the paper's appendix writes the earlier one without that line (the recipes' turn budget is 60 in both).
+- The runs' preset (`sven-no-thinking.yaml`) turned the model's reasoning off and capped the agent's tool rounds at the
+  registered 60; the paper's appendix writes an earlier one without the cap (the recipes' turn budget is 60 in both). The
+  profiles now state both (`thinking: false`, `budget.turns`), which Splinter writes into the copy of `presets/sven.yaml` it
+  gives the agent. The teacher, whose runs had no cap, now stops at its budget too: an attempt past it was judged over budget
+  either way, so no outcome changes, only the turns it no longer spends.
 - The loop's three generations, three recipes each holding the ones before, are one recipe: each generation's champion
   is the release stage above it in the same run (`champion:.#STAGE`) where the runs named the earlier generation's run.
 - The transfer experiment and the calibration are written as studies (`studies/`) over one recipe each, built on Splinter's

@@ -31,15 +31,16 @@ models:
 agents:
   student:
     agent: sven
+    thinking: false
     args:
     - --config
-    - presets/sven-no-thinking.yaml
+    - presets/sven.yaml
     sampling:
       temperature: 0.7
       top_p: 0.8
       top_k: 20
     files:
-    - presets/sven-no-thinking.yaml
+    - presets/sven.yaml
     system_prompt: prompts/narrate-before-each-call.md
     budget:
       completion_tokens: 16384
