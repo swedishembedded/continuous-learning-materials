@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The source-to-transfer experiment: six arms on three seeds of training, each a cell of recipes/vim-manual/transfer.yaml.
+# B trains on the student's and the teacher's verified attempts; C keeps one attempt per task, the one of fewest
+# actions; D supervises productive actions only; F is the control whose requests are shuffled; G authors its tasks
+# outcome first; S trains on the student's own attempts alone. C-s1, D-s1 and G-s3 are also measured for retention.
+# Cells run in order, each a fork of those before it: the arms of one authoring method share its tasks and attempts.
+schema: splinter.study/v1
+name: vim-manual-transfer
+recipe: recipes/vim-manual/transfer.yaml
+matrix:
+  arm:
+    b: ~
+    c:
+      per_task: 1
+      prefer: fewest-actions
+    d:
+      supervise: productive
+    f:
+      control: shuffled-requests
+    g:
+      authoring: recipes/vim-manual/workflows/backward.yaml
+    s:
+      training:
+      - $stages.experience.student
+  seed:
+    s1:
+      train_seed: 1
+    s2:
+      train_seed: 2
+    s3:
+      train_seed: 3
+cells:
+  c-s1:
+    retention: true
+  d-s1:
+    retention: true
+  g-s3:
+    retention: true

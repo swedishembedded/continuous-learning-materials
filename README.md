@@ -18,17 +18,18 @@ experiments then you can procure our services by sending an email to info@swedis
 
 **Orchestration is Splinter's.** There is no second orchestrator here. A recipe is run by Splinter (the paper's artefacts appendix names its
 repository and revision; `splinter.recipe/v2`); the programs in `operators/` are Splinter operators (`splinter.operator/v1`) that it runs as stages;
-`scripts/run-recipe.sh` only configures one `splinter run` or `splinter fork` call.
+`scripts/run.sh` only configures one `splinter study run` or `splinter run` call.
 
 ## What is where
 
 | Path | What | Paper |
 |---|---|---|
-| `recipes/vim-manual/transfer.yaml` | the forward material: tasks authored section by section from the Vim manual, repaired, reviewed, admitted by Vim and the oracle, attempted by the student (eight times) and the teacher (four) | method, authoring from a manual |
-| `recipes/vim-manual/backward.yaml` | the outcome-first material: outcome proposed, proven reachable by search, request written last | method, outcome-first authoring |
-| `recipes/vim-manual/transfer-arms/` | one recipe per arm and seed of the transfer experiment (B, C, D, F, G on 3 seeds, and the student-only arm S); `retention-*.yaml` the retention forks | results: RQ2, RQ3, RQ5 |
+| `studies/transfer.yaml` | the transfer experiment: arms B, C, D, F, G and the student-only arm S on 3 seeds each, C-s1, D-s1 and G-s3 also measured for retention; every cell a run of `recipes/vim-manual/transfer.yaml` | results: RQ2, RQ3, RQ5 |
+| `recipes/vim-manual/transfer.yaml` | one arm: the material authored (`workflows/forward.yaml`, or `workflows/backward.yaml` for G), the oracle, the student's eight and the teacher's four attempts (Splinter's `std:experience.student-teacher@1`), the 10% holdout, the LoRA and its measurement on the exams and the held-out tasks (`std:learning.sft@1`), and the optional retention measurement (`std:assessment.retention@1`) | method; design |
+| `recipes/vim-manual/workflows/forward.yaml` | forward authoring: tasks authored section by section from the Vim manual, repaired, reviewed and admitted by Vim | method, authoring from a manual |
+| `recipes/vim-manual/workflows/backward.yaml` | outcome-first authoring: outcome proposed, proven reachable by search, request written last | method, outcome-first authoring |
+| `studies/calibration.yaml`, `recipes/vim-manual/calibration.yaml` | calibration: the base model and the teacher on the 100 exams | results: RQ2 |
 | `recipes/vim-manual/loop/` | generations 1 to 3 of the outcome-first loop | results: RQ4 |
-| `recipes/vim-manual/exam-base.yaml`, `exam-teacher.yaml` | calibration: the base model and the teacher on the 100 exams | results: RQ2 |
 | `operators/`, `materials/operators/`, `bin/run-operator` | the seven Vim operators (`vim.manual.{tasks,refusals,review,fixes}`, `vim.backward.{reproduce,describe,tasks}`) and the program that runs them | method |
 | `prompts/`, `schemas/` | the author's, repairer's, reviewer's and request writer's prompts and the output schemas the agent stages check | method |
 | `presets/`, `eval/`, `environments/vim/environment.yaml` | the agent's settings, the evaluation plans (four attempts on the exams and on the held-out authored tasks), where an attempt runs | design |
@@ -70,22 +71,23 @@ Vim as `vim` from `PATH` (Debian's Vim 9.1 in the paper), and need nothing else 
 repository's root so that the paths of a recipe (`prompts/`, `schemas/`, `presets/`, `eval/`, `environments/`) resolve.
 
 ```bash
-make recipe/validate RECIPE=recipes/vim-manual/transfer.yaml            # every recipe: splinter validate
-make recipe/run RUN=forward RECIPE=recipes/vim-manual/transfer.yaml     # splinter run -> runs/forward
-make recipe/run RUN=arm-b-s1 PARENT=forward \
-     RECIPE=recipes/vim-manual/transfer-arms/vim-manual-transfer-arm-b-s1.yaml   # splinter fork of that run
+make plan FILE=studies/transfer.yaml                   # splinter study plan: every cell checked
+make run RUN=transfer FILE=studies/transfer.yaml       # splinter study run -> runs/transfer/CELL
+make run RUN=transfer FILE=studies/transfer.yaml CELLS="b-s1 g-s1"   # only those cells
+splinter study plan studies/transfer.yaml --expanded --cell c-s1     # one cell, stage by stage
 ```
 
 The machine side is the model servers: `connections.yaml` names one OpenAI-compatible server for the models the recipes call
 `brain:...` (the paper served Qwen3-4B, Qwen3-8B and the Qwen3.8-27B-FP8 author with brain, behind a router); the environment
-variables of `scripts/run-recipe.sh` point it at yours and at the store a training job writes its adapter to. The versions
+variables of `scripts/run.sh` point it at yours and at the store a training job writes its adapter to. The versions
 the paper used (Splinter, sven, brain) are in its artefacts appendix.
 
-Every recipe passes `splinter validate` once its inputs are in place (the manual, the course tasks and, for the second and third
-loop generations, the earlier generation's finished run). Order: `transfer.yaml` and `backward.yaml` make the material (and the attempts on it); every arm fork reuses their stages
-unchanged, so each arm trains on the same tasks and trajectories; a retention fork continues an arm's run; the loop's
-generations run in order, each naming the earlier generation's run directory (`runs/loop-g1`, `runs/loop-g2`) as its
-champion.
+Every study passes `splinter study plan`, and every loop generation `splinter validate`, once its inputs are in place (the
+manual, the course tasks and, for the second and third loop generations, the earlier generation's finished run). A study's
+cells run in its order, each a fork of the cells before it: the first cell of each authoring method authors the material and
+collects the attempts on it, and every later arm of that method reuses them unchanged, so each arm trains on the same tasks
+and trajectories. The loop's generations run in order, each naming the earlier generation's run directory (`runs/loop-g1`,
+`runs/loop-g2`) as its champion.
 
 ## The Vim environment
 
@@ -158,6 +160,11 @@ The code is the code of the runs with these changes, each for the repository to 
 - The preset `presets/sven-no-thinking.yaml` is the later file, which also caps the agent's tool rounds at the registered 60;
   the paper's appendix writes the earlier one without that line (the recipes' turn budget is 60 in both).
 - The recipes' `champion:` models name the earlier generation's run directory under `runs/`.
+- The transfer experiment and the calibration are written as studies (`studies/`) over one recipe each, built on Splinter's
+  standard workflows, where the runs had one generated recipe per arm and seed and a fork of each for retention. Every
+  cell compiles to the stages, parameters and bindings of the recipe it replaces (`splinter study plan --expanded`), under
+  other stage keys (`material.proposed` for `proposed`), so a stage's hash differs from the runs' for that reason too. They
+  need a Splinter build that reads studies (`splinter.study/v1`).
 
 ## Not here
 

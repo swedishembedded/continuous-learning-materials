@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Calibration: one model on the 100 held-out exams under its practice settings, to place the arms' results between the
+# untrained student and the teacher. studies/calibration.yaml names the two: the base Qwen3-4B, twelve attempts each,
+# and the 27B teacher, four.
+schema: splinter.recipe/v2
+name: vim-exam-calibration
+params:
+  model:
+    type: string
+    default: student
+    description: the model role attempting the exams
+  profile:
+    type: string
+    default: student
+    description: the agent profile it attempts them under
+  attempts:
+    type: integer
+    default: 12
+  seed:
+    type: integer
+    default: 41
+inputs:
+  course:
+    kind: files
+    path: collections/course.yaml
+models:
+  author: brain:Qwen/Qwen3.8-27B-FP8
+  student: brain:Qwen/Qwen3-4B
+agents:
+  student:
+    agent: sven
+    args:
+    - --config
+    - presets/sven-no-thinking.yaml
+    - --temperature
+    - '0.7'
+    - --top-p
+    - '0.8'
+    - --top-k
+    - '20'
+    files:
+    - presets/sven-no-thinking.yaml
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+  teacher:
+    agent: sven
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+stages:
+- id: exams
+  uses: tasks.pin
+  inputs:
+    collection: $inputs.course
+  with:
+    split: eval
+- id: attempts
+  uses: attempt.collect
+  inputs:
+    tasks: $stages.exams.tasks
+  with:
+    profile: $params.profile
+    model: $params.model
+    environment: environments/vim/environment.yaml
+    attempts: $params.attempts
+    concurrency: 256
+    seed: $params.seed
+outputs:
+  attempts: $stages.attempts.attempts

@@ -102,10 +102,11 @@ def test_the_license_is_the_gpl_3_text() -> None:
 # -- what the recipes and the operators name ---------------------------------------------------------------------------
 
 RECIPES = sorted((ROOT / "recipes").rglob("*.yaml"))
+STUDIES = sorted((ROOT / "studies").glob("*.yaml"))
 OPERATORS = sorted((ROOT / "operators").glob("*.yaml"))
 # Inputs a run reads from outside the repository (README, "Where the inputs come from"): not in it, by design.
 EXTERNAL_INPUTS = {"data/vim-manual"}
-PATH_KEYS = ("instruction", "output_schema", "environment", "system_prompt", "plan")
+PATH_KEYS = ("instruction", "output_schema", "environment", "system_prompt", "plan", "exam_plan", "unseen_plan", "recipe", "authoring")
 
 
 def walk(node):
@@ -118,22 +119,29 @@ def walk(node):
             yield from walk(value)
 
 
-def test_there_are_recipes_and_operators_to_check() -> None:
-    assert len(RECIPES) == 28 and len(OPERATORS) == 7
+def named_path(value) -> bool:
+    """A value a path key holds that names a file of the repository: not a parameter, a standard workflow or nothing."""
+    return isinstance(value, str) and not value.startswith(("$params.", "std:"))
+
+
+def test_there_are_recipes_studies_and_operators_to_check() -> None:
+    assert len(RECIPES) == 7 and len(STUDIES) == 2 and len(OPERATORS) == 7
 
 
 @pytest.mark.parametrize("recipe", RECIPES, ids=lambda p: p.relative_to(ROOT).as_posix())
 def test_every_file_a_recipe_names_is_in_the_repository(recipe: Path) -> None:
     document = yaml.safe_load(recipe.read_text())
-    assert document["schema"] == "splinter.recipe/v2" or recipe.name.startswith("retention"), recipe
+    assert document["schema"] == "splinter.recipe/v2", recipe
     missing = []
     for key, value in walk(document):
         values = value if isinstance(value, list) else [value]
         if key in PATH_KEYS or key == "files":
-            missing += [v for v in values if isinstance(v, str) and not (ROOT / v).is_file()]
+            missing += [v for v in values if named_path(v) and not (ROOT / v).is_file()]
     for name, declared in document.get("inputs", {}).items():
-        if declared.get("path") not in EXTERNAL_INPUTS and not (ROOT / declared["path"]).exists():
-            missing.append(declared["path"])
+        # A workflow's input has no path: its caller binds it.
+        path = declared.get("path")
+        if path is not None and path not in EXTERNAL_INPUTS and not (ROOT / path).exists():
+            missing.append(path)
     uses = {stage["uses"] for stage in document["stages"]}
     missing += [f"operators/{u}.yaml" for u in uses if "." in u and u.split(".")[0] in {"vim"} and not (ROOT / "operators" / f"{u}.yaml").is_file()]
     assert not missing, missing
@@ -176,7 +184,20 @@ def test_every_stage_that_uses_a_repository_operator_finds_it() -> None:
     assert used == names, (used ^ names)
 
 
-@pytest.mark.parametrize("recipe", RECIPES, ids=lambda p: p.relative_to(ROOT).as_posix())
+@pytest.mark.parametrize("study", STUDIES, ids=lambda p: p.relative_to(ROOT).as_posix())
+def test_a_study_sets_only_parameters_its_recipe_declares(study: Path) -> None:
+    document = yaml.safe_load(study.read_text())
+    assert document["schema"] == "splinter.study/v1", study
+    recipe = yaml.safe_load((ROOT / document["recipe"]).read_text())
+    declared = set(recipe.get("params", {}))
+    values = [v or {} for axis in document["matrix"].values() for v in axis.values()] + list(document.get("cells", {}).values())
+    unknown = {name for v in values for name in v} - declared
+    assert not unknown, unknown
+    missing = [p for v in values for k, p in v.items() if k in PATH_KEYS and named_path(p) and not (ROOT / p).is_file()]
+    assert not missing, missing
+
+
+@pytest.mark.parametrize("recipe", RECIPES + STUDIES, ids=lambda p: p.relative_to(ROOT).as_posix())
 def test_a_recipe_is_in_block_style(recipe: Path) -> None:
     """No single-line ``{...}`` or ``[...]`` collection: a recipe diffs and is read line by line."""
     flow = [n for n, line in enumerate(recipe.read_text().splitlines(), start=1) if not line.lstrip().startswith("#") and re.search(r"[:\-]\s*[\[{]", line)]

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# The exam calibration: the base student and the teacher on the 100 held-out exams (recipes/vim-manual/calibration.yaml).
+schema: splinter.study/v1
+name: vim-exam-calibration
+recipe: recipes/vim-manual/calibration.yaml
+matrix:
+  model:
+    base:
+      model: student
+      profile: student
+      attempts: 12
+      seed: 41
+    teacher:
+      model: author
+      profile: teacher
+      attempts: 4
+      seed: 42

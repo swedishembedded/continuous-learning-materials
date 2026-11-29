@@ -9,7 +9,7 @@ SHELL := /usr/bin/env bash
 .DEFAULT_GOAL := help
 PYTHON := .venv/bin/python
 
-.PHONY: help venv test test/vim test/predict test/examiner recipe/validate recipe/run
+.PHONY: help venv test test/vim test/predict test/examiner plan run
 
 ## help               List the targets
 help:
@@ -39,12 +39,12 @@ test/predict: .venv
 test/examiner: .venv
 	$(PYTHON) -m pytest -q tests
 
-## recipe/validate    Check a recipe and everything it names with Splinter: make recipe/validate RECIPE=recipes/vim-manual/transfer.yaml
-recipe/validate:
-	@test -n "$(RECIPE)" || { echo "set RECIPE=<recipe>"; exit 2; }
-	splinter validate $(RECIPE)
+## plan               Check a study (every cell) or a recipe with Splinter: make plan FILE=studies/transfer.yaml
+plan:
+	@test -n "$(FILE)" || { echo "set FILE=<study or recipe>"; exit 2; }
+	if grep -q '^schema: splinter.study/v1' $(FILE); then splinter study plan $(FILE); else splinter validate $(FILE); fi
 
-## recipe/run         Run a recipe with Splinter: make recipe/run RUN=forward RECIPE=recipes/vim-manual/transfer.yaml [PARENT=<earlier run to fork>]
-recipe/run:
-	@test -n "$(RUN)" && test -n "$(RECIPE)" || { echo "set RUN=<name> and RECIPE=<recipe>"; exit 2; }
-	scripts/run-recipe.sh $(RUN) $(RECIPE) $(PARENT)
+## run                Run a study or a recipe with Splinter: make run RUN=transfer FILE=studies/transfer.yaml [CELLS="b-s1 c-s1"]
+run:
+	@test -n "$(RUN)" && test -n "$(FILE)" || { echo "set RUN=<name> and FILE=<study or recipe>"; exit 2; }
+	scripts/run.sh $(RUN) $(FILE) $(CELLS)

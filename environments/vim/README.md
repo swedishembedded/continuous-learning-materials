@@ -47,7 +47,7 @@ grading library and the metadata keys carry another prefix there); Splinter read
 
 ## Outcome-first practice tasks
 
-`recipes/vim-manual/backward.yaml` makes practice tasks in the opposite order from the forward recipes, which have a
+`recipes/vim-manual/workflows/backward.yaml` makes practice tasks in the opposite order from the forward recipes, which have a
 model write a request and the commands that meet it. Here the result comes first, is proven reachable by search, and the
 request is written last:
 

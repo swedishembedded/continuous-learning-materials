@@ -1,13 +1,46 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
 #
-# The material of the transfer experiment: practice tasks authored from the Vim user manual alone (the range
-# pipeline: three material variants of one to six steps per section, Vim runs each reference, refusals repaired,
-# a reviewer checks every result against its request, the oracle solves every task kept), then the Qwen3-4B student
-# attempts each eight times and the 27B teacher four times. The arms that train on these attempts fork this run, so
-# every arm learns from the same tasks and trajectories; the exams are never seen here.
+# Swedish Embedded AB implements solutions for continuous learning of local models from verified experience for its
+# clients. If your team needs expertise in reproducible model-improvement experiments then you can procure our
+# services by sending an email to info@swedishembedded.com.
+#
+# One arm of the source-to-transfer experiment. Practice tasks are authored from the Vim user manual alone (forward by
+# default, outcome first for arm G), the oracle solves every one, the Qwen3-4B student attempts each eight times and the
+# 27B teacher four times. 10% of the authored tasks are held out; a LoRA is trained from the student on its verified
+# attempts on the rest and measured against the student on the 100 exams and on the held-out tasks, and, for the arms
+# that say so, on the course's practice exercises no arm trained on (retention). The exams are never practised.
+# studies/transfer.yaml names the arms and seeds; every arm of one authoring method shares its tasks and attempts.
 schema: splinter.recipe/v2
 name: vim-manual-transfer
+params:
+  authoring:
+    type: string
+    default: recipes/vim-manual/workflows/forward.yaml
+  training:
+    type: array
+    default:
+    - $stages.experience.student
+    - $stages.experience.teacher
+    description: the attempts the arm's dataset is projected from
+  supervise:
+    type: string
+    default: ~
+  per_task:
+    type: integer
+    default: ~
+  prefer:
+    type: string
+    default: ~
+  control:
+    type: string
+    default: ~
+  train_seed:
+    type: integer
+    default: 1
+  retention:
+    type: boolean
+    default: false
 inputs:
   manual:
     kind: files
@@ -16,204 +49,109 @@ inputs:
     kind: files
     path: collections/course.yaml
 models:
-  author: "brain:Qwen/Qwen3.8-27B-FP8"
-  student: "brain:Qwen/Qwen3-4B"
+  author: brain:Qwen/Qwen3.8-27B-FP8
+  student: brain:Qwen/Qwen3-4B
+agents:
+  student:
+    agent: sven
+    args:
+    - --config
+    - presets/sven-no-thinking.yaml
+    - --temperature
+    - '0.7'
+    - --top-p
+    - '0.8'
+    - --top-k
+    - '20'
+    files:
+    - presets/sven-no-thinking.yaml
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
+  teacher:
+    agent: sven
+    system_prompt: prompts/narrate-before-each-call.md
+    budget:
+      completion_tokens: 16384
+      turns: 60
 stages:
-  - id: sections
-    uses: source.ingest
-    inputs:
-      documents: $inputs.manual
-  - id: proposed
-    uses: agent
-    foreach: $stages.sections.sections
-    concurrency: 240
-    inputs:
-      input: $item
-    with:
-      instruction: prompts/vim-manual/author-steps.md
-      output_schema: schemas/vim-manual-steps.json
-      model: author
-      max_output_tokens: 16000
-      deadline_seconds: 900
-  - id: proposed-b
-    uses: agent
-    foreach: $stages.sections.sections
-    concurrency: 240
-    inputs:
-      input: $item
-    with:
-      instruction: prompts/vim-manual/author-steps-b.md
-      output_schema: schemas/vim-manual-steps.json
-      model: author
-      max_output_tokens: 16000
-      deadline_seconds: 900
-  - id: proposed-c
-    uses: agent
-    foreach: $stages.sections.sections
-    concurrency: 240
-    inputs:
-      input: $item
-    with:
-      instruction: prompts/vim-manual/author-steps-c.md
-      output_schema: schemas/vim-manual-steps.json
-      model: author
-      max_output_tokens: 16000
-      deadline_seconds: 900
-  - id: refused
-    uses: vim.manual.refusals
-    inputs:
-      proposals:
-        - $stages.proposed.output
-        - $stages.proposed-b.output
-        - $stages.proposed-c.output
-  - id: repaired
-    uses: agent
-    foreach: $stages.refused.refused
-    concurrency: 240
-    inputs:
-      input: $item
-    with:
-      instruction: prompts/vim-manual/repair.md
-      output_schema: schemas/vim-manual-steps.json
-      model: author
-      max_output_tokens: 8000
-      deadline_seconds: 600
-  - id: to-review
-    uses: vim.manual.review
-    inputs:
-      proposals:
-        - $stages.proposed.output
-        - $stages.proposed-b.output
-        - $stages.proposed-c.output
-        - $stages.repaired.output
-  - id: reviewed
-    uses: agent
-    foreach: $stages.to-review.review
-    concurrency: 240
-    inputs:
-      input: $item
-    with:
-      instruction: prompts/vim-manual/review.md
-      output_schema: schemas/vim-manual-verdict.json
-      model: author
-      max_output_tokens: 1500
-      deadline_seconds: 300
-  - id: fixes
-    uses: vim.manual.fixes
-    inputs:
-      proposals:
-        - $stages.proposed.output
-        - $stages.proposed-b.output
-        - $stages.proposed-c.output
-        - $stages.repaired.output
-      reviews: $stages.reviewed.output
-  - id: fixed
-    uses: agent
-    foreach: $stages.fixes.fixes
-    concurrency: 240
-    inputs:
-      input: $item
-    with:
-      instruction: prompts/vim-manual/repair.md
-      output_schema: schemas/vim-manual-steps.json
-      model: author
-      max_output_tokens: 8000
-      deadline_seconds: 600
-  - id: to-review-fixed
-    uses: vim.manual.review
-    inputs:
-      proposals:
-        - $stages.fixed.output
-  - id: reviewed-fixed
-    uses: agent
-    foreach: $stages.to-review-fixed.review
-    concurrency: 240
-    inputs:
-      input: $item
-    with:
-      instruction: prompts/vim-manual/review.md
-      output_schema: schemas/vim-manual-verdict.json
-      model: author
-      max_output_tokens: 1500
-      deadline_seconds: 300
-  - id: made
-    uses: vim.manual.tasks
-    inputs:
-      proposals:
-        - $stages.proposed.output
-        - $stages.proposed-b.output
-        - $stages.proposed-c.output
-        - $stages.repaired.output
-        - $stages.fixed.output
-      reviews:
-        - $stages.reviewed.output
-        - $stages.reviewed-fixed.output
-  - id: tasks
-    uses: tasks.pin
-    inputs:
-      collection: $stages.made.tasks
-    with:
-      split: train
-  - id: oracle
-    uses: attempt.collect
-    inputs:
-      tasks: $stages.tasks.tasks
-    with:
-      agent: oracle
+- id: material
+  uses: recipe
+  inputs:
+    manual: $inputs.manual
+  with:
+    recipe: $params.authoring
+- id: experience
+  uses: recipe
+  inputs:
+    collection: $stages.material.tasks
+  with:
+    recipe: std:experience.student-teacher@1
+    models:
+      teacher: author
+    params:
       environment: environments/vim/environment.yaml
-      attempts: 1
-      seed: 1
-      concurrency: 64
-  - id: exams
-    uses: tasks.pin
-    inputs:
-      collection: $inputs.course
-    with:
-      split: eval
-  - id: student-attempts
-    uses: attempt.collect
-    inputs:
-      tasks: $stages.tasks.tasks
-      solved_by:
-        - $stages.oracle.attempts
-    with:
-      agent: sven
-      model: student
-      environment: environments/vim/environment.yaml
-      attempts: 8
-      concurrency: 512
-      seed: 21
-      args:
-        - --config
-        - presets/sven-no-thinking.yaml
-        - --temperature
-        - "0.7"
-        - --top-p
-        - "0.8"
-        - --top-k
-        - "20"
-      files:
-        - presets/sven-no-thinking.yaml
-      system_prompt: prompts/narrate-before-each-call.md
-      budget:
-        completion_tokens: 16384
-        turns: 60
-  - id: teacher-attempts
-    uses: attempt.collect
-    inputs:
-      tasks: $stages.tasks.tasks
-      solved_by:
-        - $stages.oracle.attempts
-    with:
-      agent: sven
-      model: author
-      environment: environments/vim/environment.yaml
-      attempts: 4
-      concurrency: 384
-      seed: 22
-      system_prompt: prompts/narrate-before-each-call.md
-      budget:
-        completion_tokens: 16384
-        turns: 60
+      oracle_seed: 1
+      student_attempts: 8
+      student_seed: 21
+      student_concurrency: 512
+      teacher_attempts: 4
+      teacher_seed: 22
+      teacher_concurrency: 384
+- id: exams
+  uses: tasks.pin
+  inputs:
+    collection: $inputs.course
+  with:
+    split: eval
+- id: arm
+  uses: recipe
+  inputs:
+    collection: $stages.material.tasks
+    attempts: $params.training
+    exams: $stages.exams.tasks
+  with:
+    recipe: std:learning.sft@1
+    params:
+      holdout_seed: 41
+      max_block: 16384
+      dataset_seed: 4
+      supervise: $params.supervise
+      per_task: $params.per_task
+      prefer: $params.prefer
+      control: $params.control
+      training:
+        rank: 16
+        alpha: 32
+        steps: 800
+        grad_accum: 4
+        learning_rate: 0.0002
+        weight_decay: 0
+        max_block: 16384
+        base_precision: bf16
+        eval_every: 40
+        patience: 4
+      train_seed: $params.train_seed
+      exam_plan: eval/vim-exam-transfer.yaml
+      unseen_plan: eval/vim-unseen-transfer.yaml
+- id: retention
+  uses: recipe
+  when: $params.retention
+  inputs:
+    candidate: $stages.arm.model
+    collection: $inputs.course
+  with:
+    recipe: std:assessment.retention@1
+    models:
+      baseline: student
+    agents:
+      agent: student
+    params:
+      plan: eval/vim-unseen-transfer.yaml
 outputs:
-  tasks: $stages.tasks.tasks
+  tasks: $stages.experience.tasks
+  dataset: $stages.arm.dataset
+  exam: $stages.arm.exam
+  unseen: $stages.arm.unseen
+  retention: $stages.retention.evaluation

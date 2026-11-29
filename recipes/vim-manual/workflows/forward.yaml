@@ -1,0 +1,153 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Swedish Embedded AB implements solutions for turning product documentation into verified practice tasks for AI
+# agents for its clients. If your team needs expertise in document-grounded, executable task generation then you can
+# procure our services by sending an email to info@swedishembedded.com.
+#
+# Forward authoring from the Vim user manual: per section, the author proposes tasks of one to six steps in three
+# material variants (any text; source code and structured text; prose), each with the Ex commands that meet it. Vim
+# runs every proposal: a refused one goes back to the author with Vim's reason, a reviewer checks every admitted
+# result against its request, a result found wrong is repaired and reviewed again, and the tasks Vim admits and the
+# reviewer approves are the product (materials/operators/vim_manual.py, environments/vim/manual_tasks.py).
+schema: splinter.recipe/v2
+name: vim-manual-forward
+summary: verified Vim tasks authored forward from the manual, section by section
+inputs:
+  manual:
+    kind: files
+    description: 'the Vim manual as Markdown, a ## heading per section'
+models:
+  author: ~
+stages:
+- id: sections
+  uses: source.ingest
+  inputs:
+    documents: $inputs.manual
+- id: proposed
+  uses: agent
+  foreach: $stages.sections.sections
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/author-steps.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 16000
+    deadline_seconds: 900
+- id: proposed-b
+  uses: agent
+  foreach: $stages.sections.sections
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/author-steps-b.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 16000
+    deadline_seconds: 900
+- id: proposed-c
+  uses: agent
+  foreach: $stages.sections.sections
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/author-steps-c.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 16000
+    deadline_seconds: 900
+- id: refused
+  uses: vim.manual.refusals
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+- id: repaired
+  uses: agent
+  foreach: $stages.refused.refused
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/repair.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 8000
+    deadline_seconds: 600
+- id: to-review
+  uses: vim.manual.review
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+    - $stages.repaired.output
+- id: reviewed
+  uses: agent
+  foreach: $stages.to-review.review
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/review.md
+    output_schema: schemas/vim-manual-verdict.json
+    model: author
+    max_output_tokens: 1500
+    deadline_seconds: 300
+- id: fixes
+  uses: vim.manual.fixes
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+    - $stages.repaired.output
+    reviews: $stages.reviewed.output
+- id: fixed
+  uses: agent
+  foreach: $stages.fixes.fixes
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/repair.md
+    output_schema: schemas/vim-manual-steps.json
+    model: author
+    max_output_tokens: 8000
+    deadline_seconds: 600
+- id: to-review-fixed
+  uses: vim.manual.review
+  inputs:
+    proposals:
+    - $stages.fixed.output
+- id: reviewed-fixed
+  uses: agent
+  foreach: $stages.to-review-fixed.review
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/review.md
+    output_schema: schemas/vim-manual-verdict.json
+    model: author
+    max_output_tokens: 1500
+    deadline_seconds: 300
+- id: made
+  uses: vim.manual.tasks
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    - $stages.proposed-b.output
+    - $stages.proposed-c.output
+    - $stages.repaired.output
+    - $stages.fixed.output
+    reviews:
+    - $stages.reviewed.output
+    - $stages.reviewed-fixed.output
+outputs:
+  tasks: $stages.made.tasks

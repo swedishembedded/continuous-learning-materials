@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
 #
-# Run one recipe of this repository with Splinter, from the repository's root: this script only configures the call
-# (where the run and its state go, which model servers to use) and invokes `splinter`. It orchestrates nothing itself.
+# Run a study or a recipe of this repository with Splinter, from the repository's root: this script only configures the
+# call (where the runs and their state go, which model servers to use) and invokes `splinter`. It orchestrates nothing.
 #
-#   scripts/run-recipe.sh NAME RECIPE [PARENT]
+#   scripts/run.sh NAME FILE [CELL...]
 #
-# NAME      the run's name: its directory is runs/NAME (state in runs/.state/NAME)
-# RECIPE    a recipe of this repository, e.g. recipes/vim-manual/transfer.yaml
-# PARENT    the name of an earlier run to fork: its stages the recipe leaves unchanged are reused, not recomputed
+# NAME      the run's name: its directory is runs/NAME (state in runs/.state/NAME); a study's cells are runs/NAME/CELL
+# FILE      a study (studies/transfer.yaml) or a recipe (recipes/vim-manual/loop/vim-manual-loop-g1.yaml)
+# CELL      a study's cells to run (default: every cell, in the study's order)
 #
 # The servers are the ones the paper's appendix starts; point the script at yours with these variables (the defaults are a
 # single local server on one port):
@@ -23,10 +23,11 @@
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-    sed -n '/^# Run one recipe/,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2
+    sed -n '/^# Run a study/,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//' >&2
     exit 2
 fi
-name=$1 recipe=$2 parent=${3:-}
+name=$1 file=$2
+shift 2
 runs=${RUNS:-runs}
 key_file=${BRAIN_KEY_FILE:-brain.key}
 chat_url=${BRAIN_CHAT_URL:-http://127.0.0.1:8990/v1}
@@ -39,8 +40,12 @@ machine=$(mktemp)
 trap 'rm -f "$machine"' EXIT
 printf 'connections:\n  brain: { protocol: openai, url: "%s", token: "env:SPLINTER_BRAIN_KEY" }\n' "$chat_url" > "$machine"
 
-verb=(run "$recipe")
-[ -z "$parent" ] || verb=(fork "$runs/$parent" --recipe "$recipe")
+if grep -q '^schema: splinter.study/v1' "$file"; then
+    verb=(study run "$file")
+    for cell in "$@"; do verb+=(--cell "$cell"); done
+else
+    verb=(run "$file")
+fi
 SPLINTER_BRAIN_KEY=$(cat "$key_file") exec splinter "${verb[@]}" \
     --out "$runs/$name" --state "$runs/.state/$name" --config "$machine" \
     --brain-endpoint "$train_url" ${BRAIN_CA_FILE:+--brain-ca-file "$BRAIN_CA_FILE"} \

@@ -6,7 +6,7 @@
 # procure our services by sending an email to info@swedishembedded.com.
 """``vim.backward.*``: vim tasks made outcome first, as recipe stages (``environments/vim/backward_tasks.py``).
 
-Three modes, one per stage of ``recipes/vim-manual/backward.yaml``:
+Three modes, one per stage of ``recipes/vim-manual/workflows/backward.yaml``:
 
 ``reproduce``
     ``proposals`` (agent products of ``{"tasks": [{title, goal, files, target, changes, ideas}]}``) become reproduce

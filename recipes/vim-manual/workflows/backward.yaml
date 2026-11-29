@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Martin Schröder <info@swedishembedded.com>
+#
+# Swedish Embedded AB implements solutions for turning product documentation into verified practice tasks for AI
+# agents for its clients. If your team needs expertise in document-grounded, executable task generation then you can
+# procure our services by sending an email to info@swedishembedded.com.
+#
+# Outcome-first authoring from the Vim user manual: the result is proposed first, proven reachable by search, and asked
+# for last. Per section the author proposes realistic start files, the files a person wants in the end and private
+# notes of three to eight interacting changes, without commands. Each outcome becomes a reproduce task (make the files
+# exactly the target shown) the teacher attempts four times; a passed attempt is a verified path, its vim calls
+# replayed until Vim gives the target again. Shown that path and the files, the author writes the outcome-only request
+# a person would make; the final task is that request over the start files, graded against the target, with the
+# replayed calls as its reference (materials/operators/vim_backward.py, environments/vim/backward_tasks.py).
+schema: splinter.recipe/v2
+name: vim-manual-backward
+summary: verified Vim tasks authored outcome first from the manual, the request written last
+inputs:
+  manual:
+    kind: files
+    description: 'the Vim manual as Markdown, a ## heading per section'
+models:
+  author: ~
+agents:
+  teacher: ~
+stages:
+- id: sections
+  uses: source.ingest
+  inputs:
+    documents: $inputs.manual
+- id: proposed
+  uses: agent
+  foreach: $stages.sections.sections
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/propose-outcome.md
+    output_schema: schemas/vim-manual-outcomes.json
+    model: author
+    max_output_tokens: 16000
+    deadline_seconds: 900
+- id: reproduce
+  uses: vim.backward.reproduce
+  inputs:
+    proposals:
+    - $stages.proposed.output
+- id: reproduce-tasks
+  uses: tasks.pin
+  inputs:
+    collection: $stages.reproduce.tasks
+  with:
+    split: train
+- id: reproduce-attempts
+  uses: attempt.collect
+  inputs:
+    tasks: $stages.reproduce-tasks.tasks
+  with:
+    profile: teacher
+    model: author
+    environment: environments/vim/environment.yaml
+    attempts: 4
+    concurrency: 384
+    seed: 31
+- id: describe-items
+  uses: vim.backward.describe
+  inputs:
+    proposals:
+    - $stages.proposed.output
+    attempts:
+    - $stages.reproduce-attempts.attempts
+- id: described
+  uses: agent
+  foreach: $stages.describe-items.items
+  concurrency: 240
+  inputs:
+    input: $item
+  with:
+    instruction: prompts/vim-manual/describe.md
+    output_schema: schemas/vim-manual-request.json
+    model: author
+    max_output_tokens: 6000
+    deadline_seconds: 600
+- id: made
+  uses: vim.backward.tasks
+  inputs:
+    items: $stages.describe-items.items
+    descriptions: $stages.described.output
+outputs:
+  tasks: $stages.made.tasks
